@@ -69,7 +69,7 @@ static void onWindowTitle(PHLWINDOW window) {
     const auto BARIT = std::find_if(g_pGlobalState->bars.begin(), g_pGlobalState->bars.end(), [window](const auto& bar) { return bar->getOwner() == window; });
 
     if (BARIT != g_pGlobalState->bars.end())
-        (*BARIT)->updateWindow(window);
+        (*BARIT)->onTitleChanged();
 }
 
 int newLuaButton(lua_State* L) {

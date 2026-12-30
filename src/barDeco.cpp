@@ -626,6 +626,15 @@ void CHyprBar::updateWindow(PHLWINDOW pWindow) {
     damageEntire();
 }
 
+void CHyprBar::onTitleChanged() {
+    // The title event can arrive before the new xdg_toplevel title is visible
+    // through metadata(). Read it during the next render pass instead.
+    m_pTextTex           = nullptr;
+    m_bWindowSizeChanged = true;
+    m_bButtonsDirty      = true;
+    damageEntire();
+}
+
 void CHyprBar::onConfigReloaded() {
     m_bButtonsDirty      = true;
     m_bTitleColorChanged = true;

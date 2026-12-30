@@ -49,6 +49,7 @@ class CHyprBar : public IHyprWindowDecoration {
     PHLWINDOW                          getOwner();
 
     void                               updateRules();
+    void                               onTitleChanged();
     void                               setTitle(std::optional<std::string> title);
     void                               onConfigReloaded();
 
