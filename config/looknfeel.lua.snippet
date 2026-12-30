@@ -1,0 +1,35 @@
+-- Tiled windows have no title tab; floating windows use the BeOS treatment.
+hl.window_rule({ match = { float = false }, ["hyprbars:no_bar"] = true })
+
+hl.config({
+  plugin = {
+    hyprbars = {
+      enabled = true,
+      bar_height = 22,
+      bar_color = "rgb(777777)",
+      ["col.text"] = "rgb(f0f0f0)",
+      bar_text_size = 11,
+      bar_text_align = "left",
+      bar_padding = 8,
+      bar_button_padding = 2,
+      bar_buttons_alignment = "right",
+      bar_part_of_window = false,
+      bar_precedence_over_border = false,
+      icon_on_hover = false,
+    },
+  },
+})
+
+hl.window_rule({
+  match = { float = true, focus = true },
+  ["hyprbars:no_bar"] = false,
+  ["hyprbars:bar_color"] = "rgb(f2d14b)",
+  ["hyprbars:title_color"] = "rgb(171717)",
+})
+
+hl.window_rule({
+  match = { float = true, focus = false },
+  ["hyprbars:no_bar"] = false,
+  ["hyprbars:bar_color"] = "rgb(777777)",
+  ["hyprbars:title_color"] = "rgb(f0f0f0)",
+})

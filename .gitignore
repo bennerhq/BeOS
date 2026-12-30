@@ -1,0 +1,4 @@
+src/hyprbars.so
+src/build/
+build/
+*.log
