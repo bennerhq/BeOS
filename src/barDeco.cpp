@@ -49,6 +49,15 @@ static CHyprColor configColor(Config::INTEGER color) {
     return CHyprColor{sc<uint64_t>(color)};
 }
 
+static std::string trimTitle(const std::string& title) {
+    const auto first = title.find_first_not_of(" \t\r\n");
+    if (first == std::string::npos)
+        return {};
+
+    const auto last = title.find_last_not_of(" \t\r\n");
+    return title.substr(first, last - first + 1);
+}
+
 CHyprBar::CHyprBar(PHLWINDOW pWindow) : IHyprWindowDecoration(pWindow) {
     m_pWindow = pWindow;
 
@@ -532,7 +541,7 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
 
     // render title
     const int  SCALEDTEXTSIZE = std::round(g_pGlobalState->config.barTextSize->value() * pMonitor->m_scale);
-    const auto TITLE          = m_forcedTitle.value_or(PWINDOW->metadata().title());
+    const auto TITLE          = trimTitle(m_forcedTitle.value_or(PWINDOW->metadata().title()));
     if (ENABLETITLE &&
         (m_szLastTitle != TITLE || m_bWindowSizeChanged || !m_pTextTex || m_pTextTex->m_texID == 0 || m_bTitleColorChanged || m_iLastScaledTextSize != SCALEDTEXTSIZE)) {
         m_szLastTitle = TITLE;
@@ -606,7 +615,7 @@ eDecorationType CHyprBar::getDecorationType() {
 
 void CHyprBar::updateWindow(PHLWINDOW pWindow) {
     if (pWindow) {
-        const auto title = m_forcedTitle.value_or(pWindow->metadata().title());
+        const auto title = trimTitle(m_forcedTitle.value_or(pWindow->metadata().title()));
         if (title != m_szLastTitle) {
             m_pTextTex           = nullptr;
             m_bWindowSizeChanged = true;
