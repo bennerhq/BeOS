@@ -298,6 +298,13 @@ void CHyprBar::handleUpEvent(Event::SCallbackInfo& info) {
     }
 
     if (m_bDragPending && !wasDragging && !m_bTouchEv) {
+        // Damage the old positions before changing the shared edge, otherwise
+        // the compositor can leave the previous tab image above the window.
+        for (auto& weakBar : g_pGlobalState->bars) {
+            if (const auto bar = weakBar.lock())
+                bar->damageEntire();
+        }
+
         g_pGlobalState->bottomTabs = !g_pGlobalState->bottomTabs;
         for (auto& weakBar : g_pGlobalState->bars) {
             if (const auto bar = weakBar.lock()) {
