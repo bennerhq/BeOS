@@ -296,16 +296,24 @@ static int configureLua(lua_State* L) {
                 const std::string y = lua_tostring(L, -1);
                 lua_pop(L, 2);
 
-                if (x == "left" && y == "top")
+                if (x == "top" && y == "left")
                     tabPosition = eBeOSTabPosition::TOP_LEFT;
-                else if (x == "right" && y == "top")
+                else if (x == "top" && y == "right")
                     tabPosition = eBeOSTabPosition::TOP_RIGHT;
+                else if (x == "right" && y == "top")
+                    tabPosition = eBeOSTabPosition::RIGHT_TOP;
                 else if (x == "right" && y == "bottom")
+                    tabPosition = eBeOSTabPosition::RIGHT_BOTTOM;
+                else if (x == "bottom" && y == "right")
                     tabPosition = eBeOSTabPosition::BOTTOM_RIGHT;
-                else if (x == "left" && y == "bottom")
+                else if (x == "bottom" && y == "left")
                     tabPosition = eBeOSTabPosition::BOTTOM_LEFT;
+                else if (x == "left" && y == "bottom")
+                    tabPosition = eBeOSTabPosition::LEFT_BOTTOM;
+                else if (x == "left" && y == "top")
+                    tabPosition = eBeOSTabPosition::LEFT_TOP;
                 else
-                    return Config::Lua::Bindings::Internal::configError(L, "configure: x must be left/right and y must be top/bottom");
+                    return Config::Lua::Bindings::Internal::configError(L, "configure: x/y must describe an edge and its alignment");
             }
         } else if (lua_isstring(L, -1)) {
             const std::string position = lua_tostring(L, -1);

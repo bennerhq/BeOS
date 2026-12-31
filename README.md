@@ -57,7 +57,7 @@ Each alignment accepts `left` or `right`. The example configuration uses the BeO
 
 The plugin must be rebuilt after a Hyprland ABI update. Do not copy the compiled `.so` between different Hyprland builds unless the ABI matches.
 
-The simple position form is `position = "right-top"`. Accepted names are `top-left`, `top-right`, `right-top`, `right-bottom`, `bottom-right`, `bottom-left`, `left-bottom`, and `left-top`. The older table forms remain accepted for compatibility.
+Use `position = { x = "right", y = "top" }` for a vertical right-edge tab aligned to the top. For a horizontal top-left tab, use `position = { x = "top", y = "left" }`. Both fields accept `top`, `bottom`, `left`, or `right`; the pair describes the frame edge and its alignment.
 
 ## Research
 
