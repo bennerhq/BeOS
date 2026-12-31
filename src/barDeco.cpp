@@ -759,7 +759,7 @@ CBox CHyprBar::assignedBoxGlobal() {
         const auto TABHEIGHT = verticalTabLength();
         box.w = g_pGlobalState->config.barHeight->value();
         box.h = TABHEIGHT;
-        box.y = WINDOWPOS.y;
+        box.y = WINDOWPOS.y - m_pWindow->presentation().borderSize();
         box.x = g_pGlobalState->tabEdge == eBeOSTabEdge::LEFT ? WINDOWPOS.x - box.w : WINDOWPOS.x + WINDOWSIZE.x;
     }
 
