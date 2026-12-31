@@ -92,7 +92,8 @@ SDecorationPositioningInfo CHyprBar::getPositioningInfo() {
     info.edges          = m_bBottomTab ? DECORATION_EDGE_BOTTOM : DECORATION_EDGE_TOP;
     info.priority       = PRECEDENCE ? 10005 : 5000;
     info.reserved       = true;
-    info.desiredExtents = {{0, sc<int>(m_hidden || !ENABLED ? 0 : HEIGHT)}, {0, 0}};
+    const auto EXTENT = sc<int>(m_hidden || !ENABLED ? 0 : HEIGHT);
+    info.desiredExtents = m_bBottomTab ? SBoxExtents{{0, 0}, {0, EXTENT}} : SBoxExtents{{0, EXTENT}, {0, 0}};
     return info;
 }
 
