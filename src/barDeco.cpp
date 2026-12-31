@@ -454,7 +454,7 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
              std::abs(button.m_fIconScale.value_or(0.F) - scale) > 1e-6 || !button.m_iconColor.has_value() || button.m_iconColor.value() != fgcol);
         if (NEEDICON) {
             button.iconTex =
-                g_pHyprRenderer->renderText(button.icon, fgcol, std::round(button.size * 0.62 * scale), false, g_pGlobalState->config.barTextFont->value(), scaledButtonSize);
+                g_pHyprRenderer->renderText(button.icon, fgcol, std::round(button.size * 0.75 * scale), false, g_pGlobalState->config.barTextFont->value(), scaledButtonSize);
             button.m_fIconScale = scale;
             button.m_iconColor = fgcol;
         }
