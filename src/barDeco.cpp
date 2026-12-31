@@ -675,7 +675,7 @@ Vector2D CHyprBar::cursorRelativeToBar() {
 }
 
 eDecorationLayer CHyprBar::getDecorationLayer() {
-    return DECORATION_LAYER_UNDER;
+    return g_pGlobalState->bottomTabs ? DECORATION_LAYER_OVER : DECORATION_LAYER_UNDER;
 }
 
 uint64_t CHyprBar::getDecorationFlags() {
