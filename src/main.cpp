@@ -225,6 +225,19 @@ static int configureLua(lua_State* L) {
     auto zoomAlignment = g_pGlobalState->zoomAlignment;
     auto moveAlignment = g_pGlobalState->moveAlignment;
 
+    const auto positionFromName = [](const std::string& name, eBeOSTabPosition& position) {
+        if (name == "top-left") position = eBeOSTabPosition::TOP_LEFT;
+        else if (name == "top-right") position = eBeOSTabPosition::TOP_RIGHT;
+        else if (name == "right-top") position = eBeOSTabPosition::RIGHT_TOP;
+        else if (name == "right-bottom") position = eBeOSTabPosition::RIGHT_BOTTOM;
+        else if (name == "bottom-right") position = eBeOSTabPosition::BOTTOM_RIGHT;
+        else if (name == "bottom-left") position = eBeOSTabPosition::BOTTOM_LEFT;
+        else if (name == "left-bottom") position = eBeOSTabPosition::LEFT_BOTTOM;
+        else if (name == "left-top") position = eBeOSTabPosition::LEFT_TOP;
+        else return false;
+        return true;
+    };
+
     lua_getfield(L, 1, "position");
     if (!lua_isnil(L, -1)) {
         if (lua_istable(L, -1)) {
@@ -295,24 +308,22 @@ static int configureLua(lua_State* L) {
                     return Config::Lua::Bindings::Internal::configError(L, "configure: x must be left/right and y must be top/bottom");
             }
         } else if (lua_isstring(L, -1)) {
-            // Keep accepting the old single-axis form for existing configs.
             const std::string position = lua_tostring(L, -1);
-            if (position == "top")
-                tabPosition = eBeOSTabPosition::TOP_LEFT;
-            else if (position == "right")
-                tabPosition = eBeOSTabPosition::RIGHT_TOP;
-            else if (position == "bottom")
-                tabPosition = eBeOSTabPosition::BOTTOM_RIGHT;
-            else if (position == "left")
-                tabPosition = eBeOSTabPosition::LEFT_TOP;
-            else {
-                lua_pop(L, 1);
-                return Config::Lua::Bindings::Internal::configError(L, "configure: position must be an x/y table");
+            if (!positionFromName(position, tabPosition)) {
+                // Keep accepting the old single-axis form for existing configs.
+                if (position == "top") tabPosition = eBeOSTabPosition::TOP_LEFT;
+                else if (position == "right") tabPosition = eBeOSTabPosition::RIGHT_TOP;
+                else if (position == "bottom") tabPosition = eBeOSTabPosition::BOTTOM_RIGHT;
+                else if (position == "left") tabPosition = eBeOSTabPosition::LEFT_TOP;
+                else {
+                    lua_pop(L, 1);
+                    return Config::Lua::Bindings::Internal::configError(L, "configure: invalid position; use top-left, top-right, right-top, right-bottom, bottom-right, bottom-left, left-bottom or left-top");
+                }
             }
             lua_pop(L, 1);
         } else {
-            lua_pop(L, 1);
-            return Config::Lua::Bindings::Internal::configError(L, "configure: position must be a side/align table");
+                lua_pop(L, 1);
+                return Config::Lua::Bindings::Internal::configError(L, "configure: position must be a named position or side/align table");
         }
     } else {
         lua_pop(L, 1);
