@@ -798,17 +798,24 @@ CBox CHyprBar::assignedBoxGlobal() {
     if (isVerticalTab()) {
         const auto WINDOWPOS = m_pWindow->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT) + WORKSPACEOFFSET;
         const auto WINDOWSIZE = m_pWindow->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
+        const auto BORDER = m_pWindow->presentation().borderSize();
+        const auto OUTER_X = WINDOWPOS.x - BORDER;
+        const auto OUTER_Y = WINDOWPOS.y - BORDER;
+        const auto OUTER_W = WINDOWSIZE.x + BORDER * 2.0;
         const auto TABHEIGHT = verticalTabLength();
         box.w = g_pGlobalState->config.barHeight->value();
         box.h = TABHEIGHT;
-        box.y = WINDOWPOS.y;
-        box.x = g_pGlobalState->tabEdge == eBeOSTabEdge::LEFT ? WINDOWPOS.x - box.w : WINDOWPOS.x + WINDOWSIZE.x;
+        box.y = OUTER_Y;
+        box.x = g_pGlobalState->tabEdge == eBeOSTabEdge::LEFT ? OUTER_X - box.w : OUTER_X + OUTER_W;
     } else {
         const auto WINDOWPOS = m_pWindow->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT) + WORKSPACEOFFSET;
         const auto WINDOWSIZE = m_pWindow->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
-        box.x = WINDOWPOS.x;
-        box.w = WINDOWSIZE.x;
-        box.y = g_pGlobalState->tabEdge == eBeOSTabEdge::TOP ? WINDOWPOS.y - box.h : WINDOWPOS.y + WINDOWSIZE.y;
+        const auto BORDER = m_pWindow->presentation().borderSize();
+        const auto OUTER_Y = WINDOWPOS.y - BORDER;
+        const auto OUTER_H = WINDOWSIZE.y + BORDER * 2.0;
+        box.x = WINDOWPOS.x - BORDER;
+        box.w = WINDOWSIZE.x + BORDER * 2.0;
+        box.y = g_pGlobalState->tabEdge == eBeOSTabEdge::TOP ? OUTER_Y - box.h : OUTER_Y + OUTER_H;
     }
 
     return box;
