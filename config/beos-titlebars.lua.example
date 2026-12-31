@@ -2,10 +2,10 @@
 -- Copy this file to ~/.config/hypr/beos-titlebars.lua.
 
 hl.plugin.hyprbars.configure({
-  -- x can be left/right, y can be top/bottom
+  -- side is the frame edge; align is the position along that edge
   position = {
-    x = "left",
-    y = "top",
+    side = "top", -- top, right, bottom, left
+    align = "left", -- left/right on horizontal edges; top/bottom on vertical edges
   },
 
   title = {

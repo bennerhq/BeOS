@@ -57,6 +57,8 @@ Each alignment accepts `left` or `right`. The example configuration uses the BeO
 
 The plugin must be rebuilt after a Hyprland ABI update. Do not copy the compiled `.so` between different Hyprland builds unless the ABI matches.
 
+Use `position.side` for the frame edge and `position.align` for the location along that edge. For example, `side = "right", align = "top"` creates a vertical title tab on the right edge, aligned to the top. The older `x`/`y` form remains accepted for compatibility.
+
 ## Research
 
 The implementation follows the BeOS title-tab model documented in the [BeOS User Interface Guidelines](https://aresluna.org/ui-style-guides/BeOS/BeOS%20User%20Interface%20Guidelines%20%281999%29/Windows/WindowsCreation.html) and the [BeOS User's Guide](https://beos.jp.ax/beos_files/Docs/BeOSUserGuide.pdf#page=44).

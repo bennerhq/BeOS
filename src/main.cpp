@@ -229,32 +229,71 @@ static int configureLua(lua_State* L) {
     if (!lua_isnil(L, -1)) {
         if (lua_istable(L, -1)) {
             const auto positionIndex = lua_absindex(L, -1);
-            lua_getfield(L, positionIndex, "x");
-            if (!lua_isstring(L, -1)) {
-                lua_pop(L, 2);
-                return Config::Lua::Bindings::Internal::configError(L, "configure: position.x must be left or right");
-            }
-            const std::string x = lua_tostring(L, -1);
-            lua_pop(L, 1);
+            lua_getfield(L, positionIndex, "side");
+            if (!lua_isnil(L, -1)) {
+                if (!lua_isstring(L, -1)) {
+                    lua_pop(L, 2);
+                    return Config::Lua::Bindings::Internal::configError(L, "configure: position.side must be top, right, bottom or left");
+                }
+                const std::string side = lua_tostring(L, -1);
+                lua_pop(L, 1);
 
-            lua_getfield(L, positionIndex, "y");
-            if (!lua_isstring(L, -1)) {
+                lua_getfield(L, positionIndex, "align");
+                if (!lua_isstring(L, -1)) {
+                    lua_pop(L, 2);
+                    return Config::Lua::Bindings::Internal::configError(L, "configure: position.align must be left/right or top/bottom");
+                }
+                const std::string align = lua_tostring(L, -1);
                 lua_pop(L, 2);
-                return Config::Lua::Bindings::Internal::configError(L, "configure: position.y must be top or bottom");
-            }
-            const std::string y = lua_tostring(L, -1);
-            lua_pop(L, 2);
 
-            if (x == "left" && y == "top")
-                tabPosition = eBeOSTabPosition::TOP_LEFT;
-            else if (x == "right" && y == "top")
-                tabPosition = eBeOSTabPosition::TOP_RIGHT;
-            else if (x == "right" && y == "bottom")
-                tabPosition = eBeOSTabPosition::BOTTOM_RIGHT;
-            else if (x == "left" && y == "bottom")
-                tabPosition = eBeOSTabPosition::BOTTOM_LEFT;
-            else
-                return Config::Lua::Bindings::Internal::configError(L, "configure: x must be left/right and y must be top/bottom");
+                if (side == "top" && align == "left")
+                    tabPosition = eBeOSTabPosition::TOP_LEFT;
+                else if (side == "top" && align == "right")
+                    tabPosition = eBeOSTabPosition::TOP_RIGHT;
+                else if (side == "right" && align == "top")
+                    tabPosition = eBeOSTabPosition::RIGHT_TOP;
+                else if (side == "right" && align == "bottom")
+                    tabPosition = eBeOSTabPosition::RIGHT_BOTTOM;
+                else if (side == "bottom" && align == "right")
+                    tabPosition = eBeOSTabPosition::BOTTOM_RIGHT;
+                else if (side == "bottom" && align == "left")
+                    tabPosition = eBeOSTabPosition::BOTTOM_LEFT;
+                else if (side == "left" && align == "bottom")
+                    tabPosition = eBeOSTabPosition::LEFT_BOTTOM;
+                else if (side == "left" && align == "top")
+                    tabPosition = eBeOSTabPosition::LEFT_TOP;
+                else
+                    return Config::Lua::Bindings::Internal::configError(L, "configure: invalid side/align combination");
+            } else {
+                lua_pop(L, 1);
+                // Keep accepting the previous x/y form for existing configs.
+                lua_getfield(L, positionIndex, "x");
+                if (!lua_isstring(L, -1)) {
+                    lua_pop(L, 2);
+                    return Config::Lua::Bindings::Internal::configError(L, "configure: position.x must be left or right");
+                }
+                const std::string x = lua_tostring(L, -1);
+                lua_pop(L, 1);
+
+                lua_getfield(L, positionIndex, "y");
+                if (!lua_isstring(L, -1)) {
+                    lua_pop(L, 2);
+                    return Config::Lua::Bindings::Internal::configError(L, "configure: position.y must be top or bottom");
+                }
+                const std::string y = lua_tostring(L, -1);
+                lua_pop(L, 2);
+
+                if (x == "left" && y == "top")
+                    tabPosition = eBeOSTabPosition::TOP_LEFT;
+                else if (x == "right" && y == "top")
+                    tabPosition = eBeOSTabPosition::TOP_RIGHT;
+                else if (x == "right" && y == "bottom")
+                    tabPosition = eBeOSTabPosition::BOTTOM_RIGHT;
+                else if (x == "left" && y == "bottom")
+                    tabPosition = eBeOSTabPosition::BOTTOM_LEFT;
+                else
+                    return Config::Lua::Bindings::Internal::configError(L, "configure: x must be left/right and y must be top/bottom");
+            }
         } else if (lua_isstring(L, -1)) {
             // Keep accepting the old single-axis form for existing configs.
             const std::string position = lua_tostring(L, -1);
@@ -273,7 +312,7 @@ static int configureLua(lua_State* L) {
             lua_pop(L, 1);
         } else {
             lua_pop(L, 1);
-            return Config::Lua::Bindings::Internal::configError(L, "configure: position must be an x/y table");
+            return Config::Lua::Bindings::Internal::configError(L, "configure: position must be a side/align table");
         }
     } else {
         lua_pop(L, 1);
