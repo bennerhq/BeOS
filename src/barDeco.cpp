@@ -805,7 +805,9 @@ CBox CHyprBar::assignedBoxGlobal() {
         const auto TABHEIGHT = verticalTabLength();
         box.w = g_pGlobalState->config.barHeight->value();
         box.h = TABHEIGHT;
-        box.y = OUTER_Y;
+        // Hyprland's reported Y already lands on the visible frame top; only
+        // the horizontal side position needs the outer-border correction.
+        box.y = WINDOWPOS.y;
         box.x = g_pGlobalState->tabEdge == eBeOSTabEdge::LEFT ? OUTER_X - box.w : OUTER_X + OUTER_W;
     } else {
         const auto WINDOWPOS = m_pWindow->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT) + WORKSPACEOFFSET;
