@@ -65,6 +65,7 @@ class CHyprBar : public IHyprWindowDecoration {
     SP<Render::ITexture>       m_pTextTex;
 
     bool                       m_bWindowSizeChanged = false;
+    bool                       m_bBottomTab         = false;
     bool                       m_hidden             = false;
     bool                       m_bTitleColorChanged = false;
     bool                       m_bBarHovered        = false;

@@ -89,7 +89,7 @@ SDecorationPositioningInfo CHyprBar::getPositioningInfo() {
 
     SDecorationPositioningInfo info;
     info.policy         = m_hidden ? DECORATION_POSITION_ABSOLUTE : DECORATION_POSITION_STICKY;
-    info.edges          = DECORATION_EDGE_TOP;
+    info.edges          = m_bBottomTab ? DECORATION_EDGE_BOTTOM : DECORATION_EDGE_TOP;
     info.priority       = PRECEDENCE ? 10005 : 5000;
     info.reserved       = true;
     info.desiredExtents = {{0, sc<int>(m_hidden || !ENABLED ? 0 : HEIGHT)}, {0, 0}};
@@ -280,6 +280,8 @@ void CHyprBar::handleUpEvent(Event::SCallbackInfo& info) {
     if (m_pWindow.lock() != Desktop::focusState()->window())
         return;
 
+    const bool wasDragging = m_bDraggingThis;
+
     if (m_bCancelledDown)
         info.cancelled = true;
 
@@ -292,6 +294,12 @@ void CHyprBar::handleUpEvent(Event::SCallbackInfo& info) {
             (void)Config::Actions::floatWindow(Config::Actions::eTogglableAction::TOGGLE_ACTION_DISABLE);
 
         LOG(Log::DEBUG, "[hyprbars] Dragging ended on {:x}", (uintptr_t)m_pWindow.lock().get());
+    }
+
+    if (m_bDragPending && !wasDragging && !m_bTouchEv) {
+        m_bBottomTab = !m_bBottomTab;
+        g_pDecorationPositioner->repositionDeco(this);
+        damageEntire();
     }
 
     m_bDragPending = false;
@@ -666,7 +674,7 @@ CBox CHyprBar::assignedBoxGlobal() {
         return {};
 
     CBox box = m_bAssignedBox;
-    box.translate(g_pDecorationPositioner->getEdgeDefinedPoint(DECORATION_EDGE_TOP, m_pWindow.lock()));
+    box.translate(g_pDecorationPositioner->getEdgeDefinedPoint(m_bBottomTab ? DECORATION_EDGE_BOTTOM : DECORATION_EDGE_TOP, m_pWindow.lock()));
 
     const auto PWORKSPACE      = m_pWindow->m_workspace;
     const auto WORKSPACEOFFSET = PWORKSPACE && !(m_pWindow->m_state & Desktop::View::WINDOW_STATE_PINNED) ? PWORKSPACE->m_renderOffset->value() : Vector2D();
