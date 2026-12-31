@@ -679,8 +679,14 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
         }
         const double titleRight = tabBarBox.x + TAB_WIDTH - rightButtonSpace * pMonitor->m_scale;
         CBox titleClip = {titleBox.x, tabBarBox.y, std::max(0.0, titleRight - titleBox.x), tabBarBox.h};
-        g_pHyprOpenGL->scissor(ctx, titleClip);
-        g_pHyprOpenGL->renderTexture(ctx, m_pTextTex, titleBox, {.a = a});
+        // During the frame in which a title causes the tab to grow, the
+        // decoration can still have its old geometry. Do not draw a texture
+        // that cannot fit in the reserved title slot; the next repositioned
+        // frame will draw it at its native, unchanged size.
+        if (titleBox.w <= titleClip.w + 0.5) {
+            g_pHyprOpenGL->scissor(ctx, titleClip);
+            g_pHyprOpenGL->renderTexture(ctx, m_pTextTex, titleBox, {.a = a});
+        }
         g_pHyprOpenGL->scissor(ctx, tabBarBox);
     }
 
