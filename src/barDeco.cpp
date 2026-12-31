@@ -446,7 +446,7 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
         if (i == 2)
             button.icon = "⛶";
         else if (i == 3)
-            button.icon = "⤢";
+            button.icon = "✥";
         else if (i == 0)
             button.icon = "■";
 
@@ -455,8 +455,9 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
             (m_bButtonsDirty || m_bTitleColorChanged || !button.iconTex || button.iconTex->m_texID == 0 || !button.m_fIconScale.has_value() ||
              std::abs(button.m_fIconScale.value_or(0.F) - scale) > 1e-6 || !button.m_iconColor.has_value() || button.m_iconColor.value() != fgcol);
         if (NEEDICON) {
+            const auto iconFontScale = i == 3 ? 0.95 : 0.75;
             button.iconTex =
-                g_pHyprRenderer->renderText(button.icon, fgcol, std::round(button.size * 0.75 * scale), false, g_pGlobalState->config.barTextFont->value(), scaledButtonSize);
+                g_pHyprRenderer->renderText(button.icon, fgcol, std::round(button.size * iconFontScale * scale), false, g_pGlobalState->config.barTextFont->value(), scaledButtonSize);
             button.m_fIconScale = scale;
             button.m_iconColor = fgcol;
         }
