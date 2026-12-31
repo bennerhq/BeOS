@@ -12,6 +12,7 @@
 #include <hyprland/src/keybinds/Manager.hpp>
 #include <hyprland/src/managers/SeatManager.hpp>
 #include <hyprland/src/managers/input/InputManager.hpp>
+#include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
 #include <hyprland/src/render/Renderer.hpp>
 #include <hyprland/src/config/ConfigManager.hpp>
 #include <hyprland/src/config/shared/animation/AnimationTree.hpp>
@@ -619,7 +620,7 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
     // render title
     const int  SCALEDTEXTSIZE = std::round(g_pGlobalState->config.barTextSize->value() * pMonitor->m_scale);
     const auto TITLE          = trimTitle(m_forcedTitle.value_or(PWINDOW->metadata().title()));
-    if (!VERTICAL && ENABLETITLE &&
+    if (!VERTICAL && ENABLETITLE && !m_bTitleUpdatePending &&
         (m_szLastTitle != TITLE || m_bWindowSizeChanged || !m_pTextTex || m_pTextTex->m_texID == 0 || m_bTitleColorChanged || m_iLastScaledTextSize != SCALEDTEXTSIZE)) {
         m_szLastTitle = TITLE;
         // Measure against the available window width, not the current tab
@@ -715,26 +716,45 @@ eDecorationType CHyprBar::getDecorationType() {
 void CHyprBar::updateWindow(PHLWINDOW pWindow) {
     if (pWindow) {
         const auto title = trimTitle(m_forcedTitle.value_or(pWindow->metadata().title()));
-        if (title != m_szLastTitle) {
-            m_pTextTex           = nullptr;
-            m_bWindowSizeChanged = true;
-            m_bButtonsDirty      = true;
-        }
+        if (title != m_szLastTitle && !m_bTitleUpdatePending)
+            scheduleTitleUpdate();
     }
 
     damageEntire();
 }
 
 void CHyprBar::onTitleChanged() {
-    // The title event can arrive before the new xdg_toplevel title is visible
-    // through metadata(). Read it during the next render pass instead.
-    m_pTextTex           = nullptr;
-    m_bWindowSizeChanged = true;
-    m_bButtonsDirty      = true;
+    scheduleTitleUpdate();
+}
+
+void CHyprBar::scheduleTitleUpdate() {
+    m_bTitleUpdatePending = true;
+
+    const auto DELAY = std::chrono::milliseconds(300);
+    if (m_titleUpdateTimer) {
+        m_titleUpdateTimer->updateTimeout(DELAY);
+        return;
+    }
+
+    m_titleUpdateTimer = makeShared<CEventLoopTimer>(DELAY, [self = m_self](SP<CEventLoopTimer>, void*) {
+        if (const auto bar = self.lock()) {
+            bar->m_titleUpdateTimer.reset();
+            bar->m_bTitleUpdatePending = false;
+            bar->m_pTextTex            = nullptr;
+            bar->m_bWindowSizeChanged = true;
+            bar->m_bButtonsDirty      = true;
+            bar->damageEntire();
+        }
+    }, nullptr);
+    g_pEventLoopManager->addTimer(m_titleUpdateTimer);
     damageEntire();
 }
 
 void CHyprBar::onConfigReloaded() {
+    if (m_titleUpdateTimer)
+        m_titleUpdateTimer->cancel();
+    m_titleUpdateTimer.reset();
+    m_bTitleUpdatePending = false;
     m_bButtonsDirty      = true;
     m_bTitleColorChanged = true;
     m_pTextTex           = nullptr;
