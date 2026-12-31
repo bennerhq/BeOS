@@ -42,7 +42,7 @@ static constexpr double BEOS_TAB_MIN_WIDTH = 150.0;
 static constexpr double BEOS_TAB_MAX_WIDTH = 480.0;
 
 static bool isBeOSButton(const size_t index) {
-    return index == 0 || index == 2;
+    return index == 0 || index == 2 || index == 3;
 }
 
 static bool isVerticalTab() {
@@ -310,8 +310,6 @@ void CHyprBar::handleUpEvent(Event::SCallbackInfo& info) {
     if (m_pWindow.lock() != Desktop::focusState()->window())
         return;
 
-    const bool wasDragging = m_bDraggingThis;
-
     if (m_bCancelledDown)
         info.cancelled = true;
 
@@ -324,30 +322,6 @@ void CHyprBar::handleUpEvent(Event::SCallbackInfo& info) {
             (void)Config::Actions::floatWindow(Config::Actions::eTogglableAction::TOGGLE_ACTION_DISABLE);
 
         LOG(Log::DEBUG, "[hyprbars] Dragging ended on {:x}", (uintptr_t)m_pWindow.lock().get());
-    }
-
-    if (m_bDragPending && !wasDragging && !m_bTouchEv) {
-        // Damage the old positions before changing the shared edge, otherwise
-        // the compositor can leave the previous tab image above the window.
-        for (auto& weakBar : g_pGlobalState->bars) {
-            if (const auto bar = weakBar.lock())
-                bar->damageEntire();
-        }
-
-        if (g_pGlobalState->tabEdge == eBeOSTabEdge::TOP)
-            g_pGlobalState->tabEdge = eBeOSTabEdge::RIGHT;
-        else if (g_pGlobalState->tabEdge == eBeOSTabEdge::RIGHT)
-            g_pGlobalState->tabEdge = eBeOSTabEdge::BOTTOM;
-        else if (g_pGlobalState->tabEdge == eBeOSTabEdge::BOTTOM)
-            g_pGlobalState->tabEdge = eBeOSTabEdge::LEFT;
-        else
-            g_pGlobalState->tabEdge = eBeOSTabEdge::TOP;
-        for (auto& weakBar : g_pGlobalState->bars) {
-            if (const auto bar = weakBar.lock()) {
-                g_pDecorationPositioner->repositionDeco(bar.get());
-                bar->damageEntire();
-            }
-        }
     }
 
     m_bDragPending = false;
@@ -383,6 +357,29 @@ bool CHyprBar::doButtonPress(Config::INTEGER barPadding, Config::INTEGER barButt
                 (void)Config::Actions::closeWindow(m_pWindow.lock());
             else if (i == 2)
                 (void)Config::Actions::fullscreenWindow(Fullscreen::FSMODE_MAXIMIZED, true, m_pWindow.lock());
+            else if (i == 3) {
+                // Damage old positions before changing the shared edge.
+                for (auto& weakBar : g_pGlobalState->bars) {
+                    if (const auto bar = weakBar.lock())
+                        bar->damageEntire();
+                }
+
+                if (g_pGlobalState->tabEdge == eBeOSTabEdge::TOP)
+                    g_pGlobalState->tabEdge = eBeOSTabEdge::RIGHT;
+                else if (g_pGlobalState->tabEdge == eBeOSTabEdge::RIGHT)
+                    g_pGlobalState->tabEdge = eBeOSTabEdge::BOTTOM;
+                else if (g_pGlobalState->tabEdge == eBeOSTabEdge::BOTTOM)
+                    g_pGlobalState->tabEdge = eBeOSTabEdge::LEFT;
+                else
+                    g_pGlobalState->tabEdge = eBeOSTabEdge::TOP;
+
+                for (auto& weakBar : g_pGlobalState->bars) {
+                    if (const auto bar = weakBar.lock()) {
+                        g_pDecorationPositioner->repositionDeco(bar.get());
+                        bar->damageEntire();
+                    }
+                }
+            }
             return true;
         }
 
@@ -447,6 +444,8 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
 
         if (i == 2)
             button.icon = "◫";
+        else if (i == 3)
+            button.icon = "↻";
 
         const auto fgcol = m_bForcedTitleColor.value_or(configColor(g_pGlobalState->config.textColor->value()));
         const bool NEEDICON = !button.icon.empty() &&
