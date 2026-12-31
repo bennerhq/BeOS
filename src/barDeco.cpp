@@ -597,7 +597,8 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
                m_bTitleColorChanged || m_iLastScaledTextSize != PRE_SCALED_TEXT_SIZE) {
         const auto oldTitleLength = m_dTitleLength;
         m_szLastTitle = PRE_TITLE;
-        renderBarTitle(Vector2D{std::min(DECOBOX.w, BEOS_TAB_MAX_WIDTH), 0.0}, pMonitor->m_scale);
+        const auto titleMeasureWidth = VERTICAL ? BEOS_TAB_MAX_WIDTH : std::min(DECOBOX.w, BEOS_TAB_MAX_WIDTH);
+        renderBarTitle(Vector2D{titleMeasureWidth, 0.0}, pMonitor->m_scale);
         m_iLastScaledTextSize = PRE_SCALED_TEXT_SIZE;
         if (VERTICAL && std::abs(oldTitleLength - m_dTitleLength) > 0.5)
             g_pDecorationPositioner->repositionDeco(this);
@@ -748,14 +749,11 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
         const auto titleWidth = static_cast<double>(m_pTextTex->m_size.y);
         const auto titleHeight = static_cast<double>(m_pTextTex->m_size.x);
         CBox rotatedTitle = {tabBarBox.x + (tabBarBox.w - titleWidth) / 2.0, titleY, titleWidth, titleHeight};
-        const std::vector<SMeshRenderVertex> vertices = {
-            {static_cast<float>(rotatedTitle.x), static_cast<float>(rotatedTitle.y), 0.F, 1.F},
-            {static_cast<float>(rotatedTitle.x), static_cast<float>(rotatedTitle.y + rotatedTitle.h), 1.F, 1.F},
-            {static_cast<float>(rotatedTitle.x + rotatedTitle.w), static_cast<float>(rotatedTitle.y), 0.F, 0.F},
-            {static_cast<float>(rotatedTitle.x + rotatedTitle.w), static_cast<float>(rotatedTitle.y + rotatedTitle.h), 1.F, 0.F},
-        };
         g_pHyprOpenGL->scissor(ctx, tabBarBox);
-        g_pHyprOpenGL->renderTextureMesh(ctx, m_pTextTex, rotatedTitle, vertices, {.a = a});
+        const auto oldTransform = m_pTextTex->m_transform;
+        m_pTextTex->m_transform = HYPRUTILS_TRANSFORM_90;
+        g_pHyprOpenGL->renderTexture(ctx, m_pTextTex, rotatedTitle, {.a = a});
+        m_pTextTex->m_transform = oldTransform;
     }
 
     g_pHyprOpenGL->scissor(ctx, nullptr);
