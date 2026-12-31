@@ -679,11 +679,6 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
         }
         const double titleRight = tabBarBox.x + TAB_WIDTH - rightButtonSpace * pMonitor->m_scale;
         CBox titleClip = {titleBox.x, tabBarBox.y, std::max(0.0, titleRight - titleBox.x), tabBarBox.h};
-        // Also constrain the destination box itself. The scissor protects
-        // the controls during a resize, while this prevents a text texture
-        // from being stretched or submitted over the button area by the
-        // renderer's batching path.
-        titleBox.w = std::min(titleBox.w, titleClip.w);
         g_pHyprOpenGL->scissor(ctx, titleClip);
         g_pHyprOpenGL->renderTexture(ctx, m_pTextTex, titleBox, {.a = a});
         g_pHyprOpenGL->scissor(ctx, tabBarBox);
