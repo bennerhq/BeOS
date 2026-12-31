@@ -38,7 +38,7 @@ using namespace Render::GL;
 // upper-left edge. The decoration still reserves the full bar height, but its
 // visible and interactive width is limited here.
 static constexpr double BEOS_TAB_WIDTH = 360.0;
-static constexpr double BEOS_TAB_MIN_WIDTH = 150.0;
+static constexpr double BEOS_TAB_MIN_WIDTH = 80.0;
 static constexpr double BEOS_TAB_MAX_WIDTH = 480.0;
 
 static bool isBeOSButton(const size_t index) {
@@ -668,7 +668,20 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
         const auto yOffset           = std::round((BARBUF.y - m_pTextTex->m_size.y) / 2.0);
         CBox       titleBox          = {textBox.x + xOffset, textBox.y + yOffset, m_pTextTex->m_size.x, m_pTextTex->m_size.y};
 
+        // The title texture is measured at the maximum possible width so a
+        // terminal title can make the tab grow. Clip its actual draw area to
+        // the space between the left and right controls so that the first
+        // frame of a resize can never paint text underneath an icon.
+        double rightButtonSpace = BARPADDING + BARBUTTONPADDING;
+        for (size_t i = 0; i < g_pGlobalState->buttons.size(); ++i) {
+            if (isBeOSButton(i) && i != 0)
+                rightButtonSpace += g_pGlobalState->buttons[i].size + BARBUTTONPADDING;
+        }
+        const double titleRight = tabBarBox.x + TAB_WIDTH - rightButtonSpace * pMonitor->m_scale;
+        CBox titleClip = {titleBox.x, tabBarBox.y, std::max(0.0, titleRight - titleBox.x), tabBarBox.h};
+        g_pHyprOpenGL->scissor(ctx, titleClip);
         g_pHyprOpenGL->renderTexture(ctx, m_pTextTex, titleBox, {.a = a});
+        g_pHyprOpenGL->scissor(ctx, tabBarBox);
     }
 
     g_pHyprOpenGL->scissor(ctx, nullptr);
