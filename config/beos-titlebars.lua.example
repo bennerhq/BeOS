@@ -8,10 +8,19 @@ hl.plugin.hyprbars.configure({
     y = "top",
   },
 
+  title = {
+    enabled = true,
+    rotate_vertical = true,
+  },
+
   buttons = {
     close = {
       enabled = true,
       icon = "□",
+    },
+    minimize = {
+      enabled = true,
+      icon = "−",
     },
     zoom = {
       enabled = true,

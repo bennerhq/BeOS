@@ -99,6 +99,7 @@ class CHyprBar : public IHyprWindowDecoration {
     CBox assignedBoxGlobal();
     CBox tabBoxGlobal();
     double desiredTabWidth();
+    double verticalTabLength() const;
 
     CHyprSignalListener m_pMouseButtonCallback;
     CHyprSignalListener m_pTouchDownCallback;
@@ -110,6 +111,7 @@ class CHyprBar : public IHyprWindowDecoration {
     std::string         m_szLastTitle;
     int                 m_iLastScaledTextSize = 0;
     double              m_dTabWidth = 360.0;
+    double              m_dTitleLength = 0.0;
 
     bool                m_bDraggingThis  = false;
     bool                m_bTouchEv       = false;

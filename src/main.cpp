@@ -194,11 +194,15 @@ static int configureLua(lua_State* L) {
     if (!lua_istable(L, 1))
         return Config::Lua::Bindings::Internal::configError(L, "configure: expected a table");
 
-    auto edge          = g_pGlobalState->tabEdge;
+    auto tabPosition   = g_pGlobalState->tabPosition;
     auto showClose     = g_pGlobalState->showCloseButton;
+    auto showMinimize  = g_pGlobalState->showMinimizeButton;
     auto showZoom      = g_pGlobalState->showZoomButton;
     auto showMove      = g_pGlobalState->showMoveButton;
+    auto showTitle     = g_pGlobalState->showTitle;
+    auto rotateTitle   = g_pGlobalState->rotateVerticalTitle;
     auto closeIcon     = g_pGlobalState->closeIcon;
+    auto minimizeIcon  = g_pGlobalState->minimizeIcon;
     auto zoomIcon      = g_pGlobalState->zoomIcon;
     auto moveIcon      = g_pGlobalState->moveIcon;
 
@@ -223,26 +227,26 @@ static int configureLua(lua_State* L) {
             lua_pop(L, 2);
 
             if (x == "left" && y == "top")
-                edge = eBeOSTabEdge::TOP;
+                tabPosition = eBeOSTabPosition::TOP_LEFT;
             else if (x == "right" && y == "top")
-                edge = eBeOSTabEdge::RIGHT;
+                tabPosition = eBeOSTabPosition::TOP_RIGHT;
             else if (x == "right" && y == "bottom")
-                edge = eBeOSTabEdge::BOTTOM;
+                tabPosition = eBeOSTabPosition::BOTTOM_RIGHT;
             else if (x == "left" && y == "bottom")
-                edge = eBeOSTabEdge::LEFT;
+                tabPosition = eBeOSTabPosition::BOTTOM_LEFT;
             else
                 return Config::Lua::Bindings::Internal::configError(L, "configure: x must be left/right and y must be top/bottom");
         } else if (lua_isstring(L, -1)) {
             // Keep accepting the old single-axis form for existing configs.
             const std::string position = lua_tostring(L, -1);
             if (position == "top")
-                edge = eBeOSTabEdge::TOP;
+                tabPosition = eBeOSTabPosition::TOP_LEFT;
             else if (position == "right")
-                edge = eBeOSTabEdge::RIGHT;
+                tabPosition = eBeOSTabPosition::RIGHT_TOP;
             else if (position == "bottom")
-                edge = eBeOSTabEdge::BOTTOM;
+                tabPosition = eBeOSTabPosition::BOTTOM_RIGHT;
             else if (position == "left")
-                edge = eBeOSTabEdge::LEFT;
+                tabPosition = eBeOSTabPosition::LEFT_TOP;
             else {
                 lua_pop(L, 1);
                 return Config::Lua::Bindings::Internal::configError(L, "configure: position must be an x/y table");
@@ -256,6 +260,35 @@ static int configureLua(lua_State* L) {
         lua_pop(L, 1);
     }
 
+    lua_getfield(L, 1, "title");
+    if (!lua_isnil(L, -1)) {
+        if (!lua_istable(L, -1)) {
+            lua_pop(L, 1);
+            return Config::Lua::Bindings::Internal::configError(L, "configure: title must be a table");
+        }
+        const auto titleIndex = lua_absindex(L, -1);
+        lua_getfield(L, titleIndex, "enabled");
+        if (!lua_isnil(L, -1)) {
+            if (!lua_isboolean(L, -1)) {
+                lua_pop(L, 2);
+                return Config::Lua::Bindings::Internal::configError(L, "configure: title.enabled must be boolean");
+            }
+            showTitle = lua_toboolean(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, titleIndex, "rotate_vertical");
+        if (!lua_isnil(L, -1)) {
+            if (!lua_isboolean(L, -1)) {
+                lua_pop(L, 2);
+                return Config::Lua::Bindings::Internal::configError(L, "configure: title.rotate_vertical must be boolean");
+            }
+            rotateTitle = lua_toboolean(L, -1);
+        }
+        lua_pop(L, 2);
+    } else {
+        lua_pop(L, 1);
+    }
+
     lua_getfield(L, 1, "buttons");
     if (!lua_isnil(L, -1)) {
         if (!lua_istable(L, -1)) {
@@ -264,6 +297,7 @@ static int configureLua(lua_State* L) {
         }
         const auto buttonsIndex = lua_absindex(L, -1);
         if (!readLuaButtonConfig(L, buttonsIndex, "close", showClose, closeIcon) ||
+            !readLuaButtonConfig(L, buttonsIndex, "minimize", showMinimize, minimizeIcon) ||
             !readLuaButtonConfig(L, buttonsIndex, "zoom", showZoom, zoomIcon) ||
             !readLuaButtonConfig(L, buttonsIndex, "move", showMove, moveIcon)) {
             lua_pop(L, 1);
@@ -272,11 +306,15 @@ static int configureLua(lua_State* L) {
     }
     lua_pop(L, 1);
 
-    g_pGlobalState->tabEdge         = edge;
+    setBeOSTabPosition(*g_pGlobalState, tabPosition);
     g_pGlobalState->showCloseButton = showClose;
+    g_pGlobalState->showMinimizeButton = showMinimize;
     g_pGlobalState->showZoomButton  = showZoom;
     g_pGlobalState->showMoveButton  = showMove;
+    g_pGlobalState->showTitle       = showTitle;
+    g_pGlobalState->rotateVerticalTitle = rotateTitle;
     g_pGlobalState->closeIcon       = std::move(closeIcon);
+    g_pGlobalState->minimizeIcon    = std::move(minimizeIcon);
     g_pGlobalState->zoomIcon        = std::move(zoomIcon);
     g_pGlobalState->moveIcon        = std::move(moveIcon);
 

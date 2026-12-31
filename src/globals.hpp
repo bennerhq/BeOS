@@ -19,6 +19,17 @@ enum class eBeOSTabEdge : uint8_t {
     RIGHT,
 };
 
+enum class eBeOSTabPosition : uint8_t {
+    TOP_LEFT,
+    TOP_RIGHT,
+    RIGHT_TOP,
+    RIGHT_BOTTOM,
+    BOTTOM_RIGHT,
+    BOTTOM_LEFT,
+    LEFT_BOTTOM,
+    LEFT_TOP,
+};
+
 struct SHyprButton {
     float                size    = 10;
     std::string          icon    = "";
@@ -33,10 +44,16 @@ struct SGlobalState {
     std::vector<SHyprButton>  buttons;
     std::vector<WP<CHyprBar>> bars;
     eBeOSTabEdge              tabEdge = eBeOSTabEdge::TOP;
+    eBeOSTabPosition          tabPosition = eBeOSTabPosition::TOP_LEFT;
+    bool                      tabAtEnd = false;
     bool                      showCloseButton = true;
+    bool                      showMinimizeButton = true;
     bool                      showZoomButton  = true;
     bool                      showMoveButton  = true;
+    bool                      showTitle      = true;
+    bool                      rotateVerticalTitle = true;
     std::string               closeIcon       = "□";
+    std::string               minimizeIcon    = "−";
     std::string               zoomIcon        = "⛶";
     std::string               moveIcon        = "✣";
     uint32_t                  nobarRuleIdx      = 0;
@@ -56,3 +73,17 @@ struct SGlobalState {
 };
 
 inline UP<SGlobalState> g_pGlobalState;
+
+inline void setBeOSTabPosition(SGlobalState& state, const eBeOSTabPosition position) {
+    state.tabPosition = position;
+    switch (position) {
+        case eBeOSTabPosition::TOP_LEFT:     state.tabEdge = eBeOSTabEdge::TOP;    state.tabAtEnd = false; break;
+        case eBeOSTabPosition::TOP_RIGHT:    state.tabEdge = eBeOSTabEdge::TOP;    state.tabAtEnd = true; break;
+        case eBeOSTabPosition::RIGHT_TOP:   state.tabEdge = eBeOSTabEdge::RIGHT;  state.tabAtEnd = false; break;
+        case eBeOSTabPosition::RIGHT_BOTTOM:state.tabEdge = eBeOSTabEdge::RIGHT;  state.tabAtEnd = true; break;
+        case eBeOSTabPosition::BOTTOM_RIGHT:state.tabEdge = eBeOSTabEdge::BOTTOM; state.tabAtEnd = true; break;
+        case eBeOSTabPosition::BOTTOM_LEFT: state.tabEdge = eBeOSTabEdge::BOTTOM; state.tabAtEnd = false; break;
+        case eBeOSTabPosition::LEFT_BOTTOM: state.tabEdge = eBeOSTabEdge::LEFT;   state.tabAtEnd = true; break;
+        case eBeOSTabPosition::LEFT_TOP:    state.tabEdge = eBeOSTabEdge::LEFT;   state.tabAtEnd = false; break;
+    }
+}
