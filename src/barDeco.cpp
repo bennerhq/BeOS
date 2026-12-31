@@ -619,7 +619,10 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
     if (!VERTICAL && ENABLETITLE &&
         (m_szLastTitle != TITLE || m_bWindowSizeChanged || !m_pTextTex || m_pTextTex->m_texID == 0 || m_bTitleColorChanged || m_iLastScaledTextSize != SCALEDTEXTSIZE)) {
         m_szLastTitle = TITLE;
-        renderBarTitle(Vector2D{TAB_WIDTH, BARBUF.y}, pMonitor->m_scale);
+        // Measure against the available window width, not the current tab
+        // width.  Using TAB_WIDTH here truncates a newly longer terminal
+        // title to the old width, so the tab can never grow after `cd`.
+        renderBarTitle(Vector2D{std::min(DECOBOX.w, BEOS_TAB_MAX_WIDTH), BARBUF.y}, pMonitor->m_scale);
         m_iLastScaledTextSize = SCALEDTEXTSIZE;
     }
 
@@ -788,6 +791,8 @@ PHLWINDOW CHyprBar::getOwner() {
 
 void CHyprBar::setTitle(std::optional<std::string> title) {
     m_forcedTitle = std::move(title);
+    m_pTextTex           = nullptr;
+    m_bWindowSizeChanged = true;
     damageEntire();
 }
 
