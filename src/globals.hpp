@@ -12,6 +12,13 @@
 
 inline HANDLE PHANDLE = nullptr;
 
+enum class eBeOSTabEdge : uint8_t {
+    TOP,
+    BOTTOM,
+    LEFT,
+    RIGHT,
+};
+
 struct SHyprButton {
     float                size    = 10;
     std::string          icon    = "";
@@ -25,7 +32,7 @@ class CHyprBar;
 struct SGlobalState {
     std::vector<SHyprButton>  buttons;
     std::vector<WP<CHyprBar>> bars;
-    bool                      bottomTabs = false;
+    eBeOSTabEdge              tabEdge = eBeOSTabEdge::TOP;
     uint32_t                  nobarRuleIdx      = 0;
     uint32_t                  barColorRuleIdx   = 0;
     uint32_t                  titleColorRuleIdx = 0;

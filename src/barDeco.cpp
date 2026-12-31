@@ -45,6 +45,10 @@ static bool isBeOSButton(const size_t index) {
     return index == 0 || index == 2;
 }
 
+static bool isVerticalTab() {
+    return g_pGlobalState->tabEdge == eBeOSTabEdge::LEFT || g_pGlobalState->tabEdge == eBeOSTabEdge::RIGHT;
+}
+
 static CHyprColor configColor(Config::INTEGER color) {
     return CHyprColor{sc<uint64_t>(color)};
 }
@@ -89,11 +93,25 @@ SDecorationPositioningInfo CHyprBar::getPositioningInfo() {
 
     SDecorationPositioningInfo info;
     info.policy         = m_hidden ? DECORATION_POSITION_ABSOLUTE : DECORATION_POSITION_STICKY;
-    info.edges          = g_pGlobalState->bottomTabs ? DECORATION_EDGE_BOTTOM : DECORATION_EDGE_TOP;
+    if (g_pGlobalState->tabEdge == eBeOSTabEdge::TOP)
+        info.edges = DECORATION_EDGE_TOP;
+    else if (g_pGlobalState->tabEdge == eBeOSTabEdge::BOTTOM)
+        info.edges = DECORATION_EDGE_BOTTOM;
+    else if (g_pGlobalState->tabEdge == eBeOSTabEdge::LEFT)
+        info.edges = DECORATION_EDGE_LEFT;
+    else
+        info.edges = DECORATION_EDGE_RIGHT;
     info.priority       = PRECEDENCE ? 10005 : 5000;
     info.reserved       = true;
     const auto EXTENT = sc<int>(m_hidden || !ENABLED ? 0 : HEIGHT);
-    info.desiredExtents = g_pGlobalState->bottomTabs ? SBoxExtents{{0, 0}, {0, EXTENT}} : SBoxExtents{{0, EXTENT}, {0, 0}};
+    if (g_pGlobalState->tabEdge == eBeOSTabEdge::TOP)
+        info.desiredExtents = {{0, EXTENT}, {0, 0}};
+    else if (g_pGlobalState->tabEdge == eBeOSTabEdge::BOTTOM)
+        info.desiredExtents = {{0, 0}, {0, EXTENT}};
+    else if (g_pGlobalState->tabEdge == eBeOSTabEdge::LEFT)
+        info.desiredExtents = {{EXTENT, 0}, {0, 0}};
+    else
+        info.desiredExtents = {{0, 0}, {EXTENT, 0}};
     return info;
 }
 
@@ -305,7 +323,7 @@ void CHyprBar::handleUpEvent(Event::SCallbackInfo& info) {
                 bar->damageEntire();
         }
 
-        g_pGlobalState->bottomTabs = !g_pGlobalState->bottomTabs;
+        g_pGlobalState->tabEdge = static_cast<eBeOSTabEdge>((static_cast<uint8_t>(g_pGlobalState->tabEdge) + 1) % 4);
         for (auto& weakBar : g_pGlobalState->bars) {
             if (const auto bar = weakBar.lock()) {
                 g_pDecorationPositioner->repositionDeco(bar.get());
@@ -327,7 +345,8 @@ void CHyprBar::handleMovement() {
 }
 
 bool CHyprBar::doButtonPress(Config::INTEGER barPadding, Config::INTEGER barButtonPadding, Config::INTEGER barHeight, Vector2D COORDS) {
-    const auto BARBUF = Vector2D{tabBoxGlobal().w, sc<double>(barHeight)};
+    const bool VERTICAL = isVerticalTab();
+    const auto BARBUF = VERTICAL ? Vector2D{sc<double>(barHeight), tabBoxGlobal().h} : Vector2D{tabBoxGlobal().w, sc<double>(barHeight)};
     float leftOffset = barPadding;
     float rightOffset = barPadding;
 
@@ -337,7 +356,9 @@ bool CHyprBar::doButtonPress(Config::INTEGER barPadding, Config::INTEGER barButt
 
         auto& b = g_pGlobalState->buttons[i];
         const bool left = i == 0;
-        Vector2D currentPos = Vector2D{left ? leftOffset : BARBUF.x - barButtonPadding - b.size - rightOffset, (BARBUF.y - b.size) / 2.0}.floor();
+        Vector2D currentPos = VERTICAL ? Vector2D{(BARBUF.x - b.size) / 2.0, left ? leftOffset : BARBUF.y - barButtonPadding - b.size - rightOffset} :
+                                        Vector2D{left ? leftOffset : BARBUF.x - barButtonPadding - b.size - rightOffset, (BARBUF.y - b.size) / 2.0};
+        currentPos = currentPos.floor();
 
         if (VECINRECT(COORDS, currentPos.x, currentPos.y, currentPos.x + b.size + barButtonPadding, currentPos.y + b.size)) {
             if (i == 0)
@@ -396,6 +417,7 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
 
     float leftOffset = BARPADDING * scale;
     float rightOffset = BARPADDING * scale;
+    const bool VERTICAL = isVerticalTab();
 
     for (size_t i = 0; i < g_pGlobalState->buttons.size(); ++i) {
         if (!isBeOSButton(i))
@@ -422,8 +444,10 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
         if (!button.iconTex || button.iconTex->m_texID == 0)
             continue;
 
-        const auto iconX = barBox->x + (left ? leftOffset + scaledButtonSize / 2.0 : barBox->width - rightOffset - scaledButtonSize / 2.0) - button.iconTex->m_size.x / 2.0;
-        const auto iconY = barBox->y + barBox->height / 2.0 - button.iconTex->m_size.y / 2.0;
+        const auto iconX = VERTICAL ? barBox->x + (barBox->width - button.iconTex->m_size.x) / 2.0 :
+                                     barBox->x + (left ? leftOffset + scaledButtonSize / 2.0 : barBox->width - rightOffset - scaledButtonSize / 2.0) - button.iconTex->m_size.x / 2.0;
+        const auto iconY = VERTICAL ? barBox->y + (left ? leftOffset : barBox->height - rightOffset - scaledButtonSize) + (scaledButtonSize - button.iconTex->m_size.y) / 2.0 :
+                                     barBox->y + barBox->height / 2.0 - button.iconTex->m_size.y / 2.0;
         CBox       pos   = {iconX, iconY, button.iconTex->m_size.x, button.iconTex->m_size.y};
         pos.round(); // snap to whole pixels, otherwise the icon is sampled at a half-pixel offset and blurs
 
@@ -502,14 +526,23 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
     const auto scaledRounding = ROUNDING > 0 ? ROUNDING * pMonitor->m_scale - 2 /* idk why but otherwise it looks bad due to the gaps */ : 0;
 
     const auto SCALED_HEIGHT = sc<int>(HEIGHT);
-    m_seExtents = g_pGlobalState->bottomTabs ? SBoxExtents{{0, 0}, {0, SCALED_HEIGHT}} : SBoxExtents{{0, SCALED_HEIGHT}, {0, 0}};
+    if (g_pGlobalState->tabEdge == eBeOSTabEdge::TOP)
+        m_seExtents = {{0, SCALED_HEIGHT}, {0, 0}};
+    else if (g_pGlobalState->tabEdge == eBeOSTabEdge::BOTTOM)
+        m_seExtents = {{0, 0}, {0, SCALED_HEIGHT}};
+    else if (g_pGlobalState->tabEdge == eBeOSTabEdge::LEFT)
+        m_seExtents = {{SCALED_HEIGHT, 0}, {0, 0}};
+    else
+        m_seExtents = {{0, 0}, {SCALED_HEIGHT, 0}};
 
     const auto DECOBOX = assignedBoxGlobal();
 
-    const auto BARBUF = Vector2D{DECOBOX.w * pMonitor->m_scale, HEIGHT * pMonitor->m_scale};
+    const bool VERTICAL = isVerticalTab();
+    const auto BARBUF = VERTICAL ? Vector2D{HEIGHT * pMonitor->m_scale, DECOBOX.h * pMonitor->m_scale} :
+                                   Vector2D{DECOBOX.w * pMonitor->m_scale, HEIGHT * pMonitor->m_scale};
 
-    CBox       titleBarBox = {DECOBOX.x - pMonitor->m_position.x, DECOBOX.y - pMonitor->m_position.y, DECOBOX.w,
-                              HEIGHT + (g_pGlobalState->bottomTabs ? 0 : ROUNDING * 3) /* top tabs fill the rounded edge */};
+    CBox       titleBarBox = {DECOBOX.x - pMonitor->m_position.x, DECOBOX.y - pMonitor->m_position.y, VERTICAL ? HEIGHT : DECOBOX.w,
+                              VERTICAL ? DECOBOX.h : HEIGHT + (g_pGlobalState->tabEdge == eBeOSTabEdge::BOTTOM ? 0 : ROUNDING * 3) /* top tabs fill the rounded edge */};
 
     titleBarBox.translate(PWINDOW->presentation().floatingOffset()).scale(pMonitor->m_scale).round();
 
@@ -546,9 +579,10 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
         glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
     }
 
-    const auto TAB_WIDTH = std::min(BARBUF.x, desiredTabWidth() * pMonitor->m_scale);
+    const auto TAB_WIDTH = VERTICAL ? BARBUF.x : std::min(BARBUF.x, desiredTabWidth() * pMonitor->m_scale);
     CBox tabBarBox = titleBarBox;
-    tabBarBox.w = TAB_WIDTH;
+    if (!VERTICAL)
+        tabBarBox.w = TAB_WIDTH;
 
     // The decoration is positioned outside the frame. Only the compact tab is
     // rendered here; the window's own border remains underneath it.
@@ -563,7 +597,7 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
     // render title
     const int  SCALEDTEXTSIZE = std::round(g_pGlobalState->config.barTextSize->value() * pMonitor->m_scale);
     const auto TITLE          = trimTitle(m_forcedTitle.value_or(PWINDOW->metadata().title()));
-    if (ENABLETITLE &&
+    if (!VERTICAL && ENABLETITLE &&
         (m_szLastTitle != TITLE || m_bWindowSizeChanged || !m_pTextTex || m_pTextTex->m_texID == 0 || m_bTitleColorChanged || m_iLastScaledTextSize != SCALEDTEXTSIZE)) {
         m_szLastTitle = TITLE;
         renderBarTitle(Vector2D{TAB_WIDTH, BARBUF.y}, pMonitor->m_scale);
@@ -573,7 +607,7 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
     // Measure after rendering. Caching this value avoids a feedback loop:
     // the texture is constrained by the tab width, while the tab width is
     // derived from the texture.
-    if (m_pTextTex) {
+    if (!VERTICAL && m_pTextTex) {
         const double BUTTONPADDING = g_pGlobalState->config.barButtonPadding->value();
         double buttonWidth = BUTTONPADDING;
         for (size_t i = 0; i < g_pGlobalState->buttons.size(); ++i) {
@@ -599,7 +633,7 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
     }
 
     CBox textBox = {tabBarBox.x, tabBarBox.y, TAB_WIDTH, BARBUF.y};
-    if (ENABLETITLE && m_pTextTex) {
+    if (!VERTICAL && ENABLETITLE && m_pTextTex) {
         const auto BARPADDING       = g_pGlobalState->config.barPadding->value();
         const auto BARBUTTONPADDING = g_pGlobalState->config.barButtonPadding->value();
         const auto ALIGN            = g_pGlobalState->config.barTextAlign->value();
@@ -675,7 +709,7 @@ Vector2D CHyprBar::cursorRelativeToBar() {
 }
 
 eDecorationLayer CHyprBar::getDecorationLayer() {
-    return g_pGlobalState->bottomTabs ? DECORATION_LAYER_OVER : DECORATION_LAYER_UNDER;
+    return g_pGlobalState->tabEdge == eBeOSTabEdge::TOP ? DECORATION_LAYER_UNDER : DECORATION_LAYER_OVER;
 }
 
 uint64_t CHyprBar::getDecorationFlags() {
@@ -687,7 +721,14 @@ CBox CHyprBar::assignedBoxGlobal() {
         return {};
 
     CBox box = m_bAssignedBox;
-    box.translate(g_pDecorationPositioner->getEdgeDefinedPoint(g_pGlobalState->bottomTabs ? DECORATION_EDGE_BOTTOM : DECORATION_EDGE_TOP, m_pWindow.lock()));
+    uint32_t edge = DECORATION_EDGE_TOP;
+    if (g_pGlobalState->tabEdge == eBeOSTabEdge::BOTTOM)
+        edge = DECORATION_EDGE_BOTTOM;
+    else if (g_pGlobalState->tabEdge == eBeOSTabEdge::LEFT)
+        edge = DECORATION_EDGE_LEFT;
+    else if (g_pGlobalState->tabEdge == eBeOSTabEdge::RIGHT)
+        edge = DECORATION_EDGE_RIGHT;
+    box.translate(g_pDecorationPositioner->getEdgeDefinedPoint(edge, m_pWindow.lock()));
 
     const auto PWORKSPACE      = m_pWindow->m_workspace;
     const auto WORKSPACEOFFSET = PWORKSPACE && !(m_pWindow->m_state & Desktop::View::WINDOW_STATE_PINNED) ? PWORKSPACE->m_renderOffset->value() : Vector2D();
