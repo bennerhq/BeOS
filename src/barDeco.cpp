@@ -89,11 +89,11 @@ SDecorationPositioningInfo CHyprBar::getPositioningInfo() {
 
     SDecorationPositioningInfo info;
     info.policy         = m_hidden ? DECORATION_POSITION_ABSOLUTE : DECORATION_POSITION_STICKY;
-    info.edges          = m_bBottomTab ? DECORATION_EDGE_BOTTOM : DECORATION_EDGE_TOP;
+    info.edges          = g_pGlobalState->bottomTabs ? DECORATION_EDGE_BOTTOM : DECORATION_EDGE_TOP;
     info.priority       = PRECEDENCE ? 10005 : 5000;
     info.reserved       = true;
     const auto EXTENT = sc<int>(m_hidden || !ENABLED ? 0 : HEIGHT);
-    info.desiredExtents = m_bBottomTab ? SBoxExtents{{0, 0}, {0, EXTENT}} : SBoxExtents{{0, EXTENT}, {0, 0}};
+    info.desiredExtents = g_pGlobalState->bottomTabs ? SBoxExtents{{0, 0}, {0, EXTENT}} : SBoxExtents{{0, EXTENT}, {0, 0}};
     return info;
 }
 
@@ -298,9 +298,13 @@ void CHyprBar::handleUpEvent(Event::SCallbackInfo& info) {
     }
 
     if (m_bDragPending && !wasDragging && !m_bTouchEv) {
-        m_bBottomTab = !m_bBottomTab;
-        g_pDecorationPositioner->repositionDeco(this);
-        damageEntire();
+        g_pGlobalState->bottomTabs = !g_pGlobalState->bottomTabs;
+        for (auto& weakBar : g_pGlobalState->bars) {
+            if (const auto bar = weakBar.lock()) {
+                g_pDecorationPositioner->repositionDeco(bar.get());
+                bar->damageEntire();
+            }
+        }
     }
 
     m_bDragPending = false;
@@ -675,7 +679,7 @@ CBox CHyprBar::assignedBoxGlobal() {
         return {};
 
     CBox box = m_bAssignedBox;
-    box.translate(g_pDecorationPositioner->getEdgeDefinedPoint(m_bBottomTab ? DECORATION_EDGE_BOTTOM : DECORATION_EDGE_TOP, m_pWindow.lock()));
+    box.translate(g_pDecorationPositioner->getEdgeDefinedPoint(g_pGlobalState->bottomTabs ? DECORATION_EDGE_BOTTOM : DECORATION_EDGE_TOP, m_pWindow.lock()));
 
     const auto PWORKSPACE      = m_pWindow->m_workspace;
     const auto WORKSPACEOFFSET = PWORKSPACE && !(m_pWindow->m_state & Desktop::View::WINDOW_STATE_PINNED) ? PWORKSPACE->m_renderOffset->value() : Vector2D();
