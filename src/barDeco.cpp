@@ -341,14 +341,16 @@ bool CHyprBar::doButtonPress(Config::INTEGER barPadding, Config::INTEGER barButt
     const bool VERTICAL = isVerticalTab();
     const auto BARBUF = VERTICAL ? Vector2D{sc<double>(barHeight), tabBoxGlobal().h} : Vector2D{tabBoxGlobal().w, sc<double>(barHeight)};
     float leftOffset = barPadding;
+    float rightOffset = barPadding;
 
     for (size_t i = 0; i < g_pGlobalState->buttons.size(); ++i) {
         if (!isBeOSButton(i))
             continue;
 
         auto& b = g_pGlobalState->buttons[i];
-        Vector2D currentPos = VERTICAL ? Vector2D{(BARBUF.x - b.size) / 2.0, leftOffset} :
-                                        Vector2D{leftOffset, (BARBUF.y - b.size) / 2.0};
+        const bool left = i == 0;
+        Vector2D currentPos = VERTICAL ? Vector2D{(BARBUF.x - b.size) / 2.0, left ? leftOffset : BARBUF.y - barButtonPadding - b.size - rightOffset} :
+                                        Vector2D{left ? leftOffset : BARBUF.x - barButtonPadding - b.size - rightOffset, (BARBUF.y - b.size) / 2.0};
         currentPos = currentPos.floor();
 
         if (VECINRECT(COORDS, currentPos.x, currentPos.y, currentPos.x + b.size + barButtonPadding, currentPos.y + b.size)) {
@@ -382,7 +384,10 @@ bool CHyprBar::doButtonPress(Config::INTEGER barPadding, Config::INTEGER barButt
             return true;
         }
 
-        leftOffset += barButtonPadding + b.size;
+        if (left)
+            leftOffset += barButtonPadding + b.size;
+        else
+            rightOffset += barButtonPadding + b.size;
     }
     return false;
 }
@@ -427,6 +432,7 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
     const auto BARPADDING       = g_pGlobalState->config.barPadding->value();
 
     float leftOffset = BARPADDING * scale;
+    float rightOffset = BARPADDING * scale;
     const bool VERTICAL = isVerticalTab();
 
     for (size_t i = 0; i < g_pGlobalState->buttons.size(); ++i) {
@@ -435,6 +441,7 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
         auto&      button           = g_pGlobalState->buttons[i];
         const auto scaledButtonSize = button.size * scale;
         const auto scaledButtonsPad = BARBUTTONPADDING * scale;
+        const bool left = i == 0;
 
         if (i == 2)
             button.icon = "◫";
@@ -456,8 +463,8 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
             continue;
 
         const auto iconX = VERTICAL ? barBox->x + (barBox->width - button.iconTex->m_size.x) / 2.0 :
-                                     barBox->x + leftOffset + (scaledButtonSize - button.iconTex->m_size.x) / 2.0;
-        const auto iconY = VERTICAL ? barBox->y + leftOffset + (scaledButtonSize - button.iconTex->m_size.y) / 2.0 :
+                                     barBox->x + (left ? leftOffset + scaledButtonSize / 2.0 : barBox->width - rightOffset - scaledButtonSize / 2.0) - button.iconTex->m_size.x / 2.0;
+        const auto iconY = VERTICAL ? barBox->y + (left ? leftOffset : barBox->height - rightOffset - scaledButtonSize) + (scaledButtonSize - button.iconTex->m_size.y) / 2.0 :
                                      barBox->y + barBox->height / 2.0 - button.iconTex->m_size.y / 2.0;
         CBox       pos   = {iconX, iconY, button.iconTex->m_size.x, button.iconTex->m_size.y};
         pos.round(); // snap to whole pixels, otherwise the icon is sampled at a half-pixel offset and blurs
@@ -469,7 +476,10 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
         extrusion.y += std::max(1.F, scale);
         g_pHyprOpenGL->renderTexture(ctx, button.iconTex, extrusion, {.a = a * 0.42F});
         g_pHyprOpenGL->renderTexture(ctx, button.iconTex, pos, {.a = a});
-        leftOffset += scaledButtonsPad + scaledButtonSize;
+        if (left)
+            leftOffset += scaledButtonsPad + scaledButtonSize;
+        else
+            rightOffset += scaledButtonsPad + scaledButtonSize;
 
     }
 }
@@ -649,12 +659,8 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
 
         const auto scaledBorderSize  = PWINDOW->presentation().borderSize() * pMonitor->m_scale;
         const auto scaledBarPadding  = BARPADDING * pMonitor->m_scale;
-        double buttonWidth = BARBUTTONPADDING;
-        for (size_t i = 0; i < g_pGlobalState->buttons.size(); ++i) {
-            if (isBeOSButton(i))
-                buttonWidth += g_pGlobalState->buttons[i].size + BARBUTTONPADDING;
-        }
-        const auto xOffset           = ALIGN == "left" ? std::round(scaledBarPadding + buttonWidth * pMonitor->m_scale) :
+        const auto closeWidth        = g_pGlobalState->buttons.empty() ? 0.0 : (g_pGlobalState->buttons[0].size + BARBUTTONPADDING) * pMonitor->m_scale;
+        const auto xOffset           = ALIGN == "left" ? std::round(scaledBarPadding + closeWidth) :
                                                          std::round(((TAB_WIDTH - scaledBorderSize) / 2.0 - m_pTextTex->m_size.x / 2.0));
         const auto yOffset           = std::round((BARBUF.y - m_pTextTex->m_size.y) / 2.0);
         CBox       titleBox          = {textBox.x + xOffset, textBox.y + yOffset, m_pTextTex->m_size.x, m_pTextTex->m_size.y};
