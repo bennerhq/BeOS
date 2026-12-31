@@ -53,6 +53,10 @@ struct SGlobalState {
     bool                      showTitle      = true;
     bool                      rotateVerticalTitle = true;
     std::string               buttonAlignment = "split";
+    std::string               closeAlignment = "left";
+    std::string               minimizeAlignment = "left";
+    std::string               zoomAlignment = "left";
+    std::string               moveAlignment = "right";
     std::string               closeIcon       = "□";
     std::string               minimizeIcon    = "−";
     std::string               zoomIcon        = "⛶";
@@ -90,6 +94,12 @@ inline void setBeOSTabPosition(SGlobalState& state, const eBeOSTabPosition posit
 }
 
 inline bool beOSButtonOnLeft(const SGlobalState& state, const size_t index) {
+    const auto& individualAlignment = index == 0 ? state.closeAlignment : index == 1 ? state.minimizeAlignment : index == 2 ? state.zoomAlignment : state.moveAlignment;
+    if (individualAlignment == "left")
+        return true;
+    if (individualAlignment == "right")
+        return false;
+
     if (state.buttonAlignment == "left")
         return true;
     if (state.buttonAlignment == "right")

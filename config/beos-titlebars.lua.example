@@ -14,23 +14,25 @@ hl.plugin.hyprbars.configure({
   },
 
   buttons = {
-    -- "left", "right", or "split". Default: close/minimize/zoom left, move right.
-    alignment = "split",
     close = {
       enabled = true,
       icon = "□",
+      alignment = "left",
     },
     minimize = {
       enabled = true,
       icon = "−",
+      alignment = "left",
     },
     zoom = {
       enabled = true,
       icon = "⛶",
+      alignment = "left",
     },
     move = {
       enabled = true,
       icon = "✣",
+      alignment = "right",
     },
   },
 })

@@ -156,7 +156,7 @@ int setLuaTitle(lua_State* L) {
     return 0;
 }
 
-static bool readLuaButtonConfig(lua_State* L, const int buttonsIndex, const char* name, bool& enabled, std::string& icon) {
+static bool readLuaButtonConfig(lua_State* L, const int buttonsIndex, const char* name, bool& enabled, std::string& icon, std::string& alignment) {
     lua_getfield(L, buttonsIndex, name);
     if (lua_isnil(L, -1)) {
         lua_pop(L, 1);
@@ -186,6 +186,20 @@ static bool readLuaButtonConfig(lua_State* L, const int buttonsIndex, const char
         }
         icon = lua_tostring(L, -1);
     }
+    lua_pop(L, 1);
+
+    lua_getfield(L, buttonIndex, "alignment");
+    if (!lua_isnil(L, -1)) {
+        if (!lua_isstring(L, -1)) {
+            lua_pop(L, 2);
+            return false;
+        }
+        alignment = lua_tostring(L, -1);
+        if (alignment != "left" && alignment != "right") {
+            lua_pop(L, 2);
+            return false;
+        }
+    }
     lua_pop(L, 2);
     return true;
 }
@@ -206,6 +220,10 @@ static int configureLua(lua_State* L) {
     auto zoomIcon      = g_pGlobalState->zoomIcon;
     auto moveIcon      = g_pGlobalState->moveIcon;
     auto buttonAlignment = g_pGlobalState->buttonAlignment;
+    auto closeAlignment = g_pGlobalState->closeAlignment;
+    auto minimizeAlignment = g_pGlobalState->minimizeAlignment;
+    auto zoomAlignment = g_pGlobalState->zoomAlignment;
+    auto moveAlignment = g_pGlobalState->moveAlignment;
 
     lua_getfield(L, 1, "position");
     if (!lua_isnil(L, -1)) {
@@ -308,12 +326,20 @@ static int configureLua(lua_State* L) {
                 lua_pop(L, 2);
                 return Config::Lua::Bindings::Internal::configError(L, "configure: buttons.alignment must be left, right or split");
             }
+            if (buttonAlignment == "left")
+                closeAlignment = minimizeAlignment = zoomAlignment = moveAlignment = "left";
+            else if (buttonAlignment == "right")
+                closeAlignment = minimizeAlignment = zoomAlignment = moveAlignment = "right";
+            else {
+                closeAlignment = minimizeAlignment = zoomAlignment = "left";
+                moveAlignment = "right";
+            }
         }
         lua_pop(L, 1);
-        if (!readLuaButtonConfig(L, buttonsIndex, "close", showClose, closeIcon) ||
-            !readLuaButtonConfig(L, buttonsIndex, "minimize", showMinimize, minimizeIcon) ||
-            !readLuaButtonConfig(L, buttonsIndex, "zoom", showZoom, zoomIcon) ||
-            !readLuaButtonConfig(L, buttonsIndex, "move", showMove, moveIcon)) {
+        if (!readLuaButtonConfig(L, buttonsIndex, "close", showClose, closeIcon, closeAlignment) ||
+            !readLuaButtonConfig(L, buttonsIndex, "minimize", showMinimize, minimizeIcon, minimizeAlignment) ||
+            !readLuaButtonConfig(L, buttonsIndex, "zoom", showZoom, zoomIcon, zoomAlignment) ||
+            !readLuaButtonConfig(L, buttonsIndex, "move", showMove, moveIcon, moveAlignment)) {
             lua_pop(L, 1);
             return Config::Lua::Bindings::Internal::configError(L, "configure: each button needs boolean enabled and string icon values");
         }
@@ -328,6 +354,10 @@ static int configureLua(lua_State* L) {
     g_pGlobalState->showTitle       = showTitle;
     g_pGlobalState->rotateVerticalTitle = rotateTitle;
     g_pGlobalState->buttonAlignment   = std::move(buttonAlignment);
+    g_pGlobalState->closeAlignment = std::move(closeAlignment);
+    g_pGlobalState->minimizeAlignment = std::move(minimizeAlignment);
+    g_pGlobalState->zoomAlignment = std::move(zoomAlignment);
+    g_pGlobalState->moveAlignment = std::move(moveAlignment);
     g_pGlobalState->closeIcon       = std::move(closeIcon);
     g_pGlobalState->minimizeIcon    = std::move(minimizeIcon);
     g_pGlobalState->zoomIcon        = std::move(zoomIcon);
