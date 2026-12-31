@@ -509,7 +509,7 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
     const auto BARBUF = Vector2D{DECOBOX.w * pMonitor->m_scale, HEIGHT * pMonitor->m_scale};
 
     CBox       titleBarBox = {DECOBOX.x - pMonitor->m_position.x, DECOBOX.y - pMonitor->m_position.y, DECOBOX.w,
-                              HEIGHT + ROUNDING * 3 /* to fill the edge near rounded windows */};
+                              HEIGHT + (g_pGlobalState->bottomTabs ? 0 : ROUNDING * 3) /* top tabs fill the rounded edge */};
 
     titleBarBox.translate(PWINDOW->presentation().floatingOffset()).scale(pMonitor->m_scale).round();
 
