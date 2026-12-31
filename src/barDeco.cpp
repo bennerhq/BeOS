@@ -538,11 +538,12 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
     const auto DECOBOX = assignedBoxGlobal();
 
     const bool VERTICAL = isVerticalTab();
-    const auto BARBUF = VERTICAL ? Vector2D{HEIGHT * pMonitor->m_scale, DECOBOX.h * pMonitor->m_scale} :
+    const auto TAB_LENGTH = desiredTabWidth();
+    const auto BARBUF = VERTICAL ? Vector2D{HEIGHT * pMonitor->m_scale, TAB_LENGTH * pMonitor->m_scale} :
                                    Vector2D{DECOBOX.w * pMonitor->m_scale, HEIGHT * pMonitor->m_scale};
 
     CBox       titleBarBox = {DECOBOX.x - pMonitor->m_position.x, DECOBOX.y - pMonitor->m_position.y, VERTICAL ? HEIGHT : DECOBOX.w,
-                              VERTICAL ? DECOBOX.h : HEIGHT + (g_pGlobalState->tabEdge == eBeOSTabEdge::BOTTOM ? 0 : ROUNDING * 3) /* top tabs fill the rounded edge */};
+                              VERTICAL ? TAB_LENGTH : HEIGHT + (g_pGlobalState->tabEdge == eBeOSTabEdge::BOTTOM ? 0 : ROUNDING * 3) /* top tabs fill the rounded edge */};
 
     titleBarBox.translate(PWINDOW->presentation().floatingOffset()).scale(pMonitor->m_scale).round();
 
@@ -738,7 +739,12 @@ CBox CHyprBar::assignedBoxGlobal() {
 
 CBox CHyprBar::tabBoxGlobal() {
     auto box = assignedBoxGlobal();
-    box.w = std::min(box.w, desiredTabWidth());
+    if (isVerticalTab()) {
+        box.w = std::min(box.w, static_cast<double>(g_pGlobalState->config.barHeight->value()));
+        box.h = std::min(box.h, desiredTabWidth());
+    } else {
+        box.w = std::min(box.w, desiredTabWidth());
+    }
     return box;
 }
 
