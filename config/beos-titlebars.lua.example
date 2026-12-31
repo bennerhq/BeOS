@@ -2,11 +2,16 @@
 -- Copy this file to ~/.config/hypr/beos-titlebars.lua.
 
 hl.plugin.hyprbars.configure({
-  -- attach = horizontal for top/bottom frame edges, vertical for left/right.
-  -- x and y accept top, bottom, left, or right.
-  -- Examples: x = "top", y = "left" (top-left horizontal)
-  --           x = "right", y = "top" (right-top vertical)
-  position = { attach = "horizontal", x = "top", y = "left" },
+  -- Position numbers run clockwise around the window frame:
+  --
+  --          0 -------- 1
+  --          |          |
+  --          7          2
+  --          |          |
+  --          6 -------- 3
+  --
+  -- 4 = bottom-right, 5 = bottom-left.
+  position = 0,
 
   title = {
     enabled = true,

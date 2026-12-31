@@ -240,7 +240,15 @@ static int configureLua(lua_State* L) {
 
     lua_getfield(L, 1, "position");
     if (!lua_isnil(L, -1)) {
-        if (lua_istable(L, -1)) {
+        if (lua_isinteger(L, -1)) {
+            const auto position = lua_tointeger(L, -1);
+            if (position < 0 || position > 7) {
+                lua_pop(L, 1);
+                return Config::Lua::Bindings::Internal::configError(L, "configure: position must be an integer from 0 to 7");
+            }
+            tabPosition = static_cast<eBeOSTabPosition>(position);
+            lua_pop(L, 1);
+        } else if (lua_istable(L, -1)) {
             const auto positionIndex = lua_absindex(L, -1);
             std::string attach;
             lua_getfield(L, positionIndex, "attach");

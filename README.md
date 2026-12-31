@@ -57,7 +57,7 @@ Each alignment accepts `left` or `right`. The example configuration uses the BeO
 
 The plugin must be rebuilt after a Hyprland ABI update. Do not copy the compiled `.so` between different Hyprland builds unless the ABI matches.
 
-Use `attach = "horizontal"` for top/bottom frame edges and `attach = "vertical"` for left/right frame edges. For example, `position = { attach = "vertical", x = "right", y = "top" }` creates a vertical right-edge tab aligned to the top. Both `x` and `y` accept `top`, `bottom`, `left`, or `right`.
+Use a numeric `position` from `0` to `7`, moving clockwise around the frame. `0` is top-left, `1` top-right, `2` right-top, `3` right-bottom, `4` bottom-right, `5` bottom-left, `6` left-bottom, and `7` left-top. The default is `position = 0`.
 
 ## Research
 
