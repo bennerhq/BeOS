@@ -384,7 +384,7 @@ bool CHyprBar::doButtonPress(Config::INTEGER barPadding, Config::INTEGER barButt
             continue;
 
         auto& b = g_pGlobalState->buttons[i];
-        const bool left = i == 0;
+        const bool left = VERTICAL ? i == 0 : beOSButtonOnLeft(*g_pGlobalState, i);
         Vector2D currentPos = VERTICAL ? Vector2D{(BARBUF.x - b.size) / 2.0, left ? leftOffset : BARBUF.y - barButtonPadding - b.size - rightOffset} :
                                         Vector2D{left ? leftOffset : BARBUF.x - barButtonPadding - b.size - rightOffset, (BARBUF.y - b.size) / 2.0};
         currentPos = currentPos.floor();
@@ -475,7 +475,7 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
         auto&      button           = g_pGlobalState->buttons[i];
         const auto scaledButtonSize = button.size * scale;
         const auto scaledButtonsPad = BARBUTTONPADDING * scale;
-        const bool left = i == 0;
+        const bool left = VERTICAL ? i == 0 : beOSButtonOnLeft(*g_pGlobalState, i);
 
         button.icon = beOSButtonIcon(i);
 
@@ -710,11 +710,21 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
         const auto BARBUTTONPADDING = g_pGlobalState->config.barButtonPadding->value();
         const auto ALIGN            = g_pGlobalState->config.barTextAlign->value();
 
-        const auto scaledBorderSize  = PWINDOW->presentation().borderSize() * pMonitor->m_scale;
         const auto scaledBarPadding  = BARPADDING * pMonitor->m_scale;
-        const auto closeWidth        = g_pGlobalState->buttons.empty() ? 0.0 : (g_pGlobalState->buttons[0].size + BARBUTTONPADDING) * pMonitor->m_scale;
-        const auto xOffset           = ALIGN == "left" ? std::round(scaledBarPadding + closeWidth) :
-                                                         std::round(((TAB_WIDTH - scaledBorderSize) / 2.0 - m_pTextTex->m_size.x / 2.0));
+        double leftButtonSpace       = scaledBarPadding;
+        double rightButtonSpace      = scaledBarPadding;
+        for (size_t i = 0; i < g_pGlobalState->buttons.size(); ++i) {
+            if (!isBeOSButton(i))
+                continue;
+            const auto buttonSpace = (g_pGlobalState->buttons[i].size + BARBUTTONPADDING) * pMonitor->m_scale;
+            if (beOSButtonOnLeft(*g_pGlobalState, i))
+                leftButtonSpace += buttonSpace;
+            else
+                rightButtonSpace += buttonSpace;
+        }
+        const auto availableTitleWidth = TAB_WIDTH - leftButtonSpace - rightButtonSpace;
+        const auto xOffset              = ALIGN == "center" ? std::round(leftButtonSpace + (availableTitleWidth - m_pTextTex->m_size.x) / 2.0) :
+                                                               std::round(leftButtonSpace);
         const auto yOffset           = std::round((BARBUF.y - m_pTextTex->m_size.y) / 2.0);
         CBox       titleBox          = {textBox.x + xOffset, textBox.y + yOffset, m_pTextTex->m_size.x, m_pTextTex->m_size.y};
 
@@ -722,12 +732,7 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
         // terminal title can make the tab grow. Clip its actual draw area to
         // the space between the left and right controls so that the first
         // frame of a resize can never paint text underneath an icon.
-        double rightButtonSpace = BARPADDING + BARBUTTONPADDING;
-        for (size_t i = 0; i < g_pGlobalState->buttons.size(); ++i) {
-            if (isBeOSButton(i) && i != 0)
-                rightButtonSpace += g_pGlobalState->buttons[i].size + BARBUTTONPADDING;
-        }
-        const double titleRight = tabBarBox.x + TAB_WIDTH - rightButtonSpace * pMonitor->m_scale;
+        const double titleRight = tabBarBox.x + TAB_WIDTH - rightButtonSpace;
         CBox titleClip = {titleBox.x, tabBarBox.y, std::max(0.0, titleRight - titleBox.x), tabBarBox.h};
         // During the frame in which a title causes the tab to grow, the
         // decoration can still have its old geometry. Do not draw a texture

@@ -205,6 +205,7 @@ static int configureLua(lua_State* L) {
     auto minimizeIcon  = g_pGlobalState->minimizeIcon;
     auto zoomIcon      = g_pGlobalState->zoomIcon;
     auto moveIcon      = g_pGlobalState->moveIcon;
+    auto buttonAlignment = g_pGlobalState->buttonAlignment;
 
     lua_getfield(L, 1, "position");
     if (!lua_isnil(L, -1)) {
@@ -296,6 +297,19 @@ static int configureLua(lua_State* L) {
             return Config::Lua::Bindings::Internal::configError(L, "configure: buttons must be a table");
         }
         const auto buttonsIndex = lua_absindex(L, -1);
+        lua_getfield(L, buttonsIndex, "alignment");
+        if (!lua_isnil(L, -1)) {
+            if (!lua_isstring(L, -1)) {
+                lua_pop(L, 2);
+                return Config::Lua::Bindings::Internal::configError(L, "configure: buttons.alignment must be left, right or split");
+            }
+            buttonAlignment = lua_tostring(L, -1);
+            if (buttonAlignment != "left" && buttonAlignment != "right" && buttonAlignment != "split") {
+                lua_pop(L, 2);
+                return Config::Lua::Bindings::Internal::configError(L, "configure: buttons.alignment must be left, right or split");
+            }
+        }
+        lua_pop(L, 1);
         if (!readLuaButtonConfig(L, buttonsIndex, "close", showClose, closeIcon) ||
             !readLuaButtonConfig(L, buttonsIndex, "minimize", showMinimize, minimizeIcon) ||
             !readLuaButtonConfig(L, buttonsIndex, "zoom", showZoom, zoomIcon) ||
@@ -313,6 +327,7 @@ static int configureLua(lua_State* L) {
     g_pGlobalState->showMoveButton  = showMove;
     g_pGlobalState->showTitle       = showTitle;
     g_pGlobalState->rotateVerticalTitle = rotateTitle;
+    g_pGlobalState->buttonAlignment   = std::move(buttonAlignment);
     g_pGlobalState->closeIcon       = std::move(closeIcon);
     g_pGlobalState->minimizeIcon    = std::move(minimizeIcon);
     g_pGlobalState->zoomIcon        = std::move(zoomIcon);

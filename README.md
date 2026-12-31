@@ -42,6 +42,16 @@ hyprctl reload
 hyprctl configerrors
 ```
 
+The local `beos-titlebars.lua` configuration supports button placement with:
+
+```lua
+buttons = {
+  alignment = "split", -- "left", "right", or "split"
+}
+```
+
+`split` is the default: close, minimize, and zoom are placed before the title, while move is placed after it. Use `left` or `right` to place all buttons on one side of the title.
+
 The plugin must be rebuilt after a Hyprland ABI update. Do not copy the compiled `.so` between different Hyprland builds unless the ABI matches.
 
 ## Research
