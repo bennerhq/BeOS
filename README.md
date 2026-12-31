@@ -53,7 +53,16 @@ buttons = {
 }
 ```
 
-Each alignment accepts `left` or `right`. The example configuration uses the BeOS-style default: close, minimize, and zoom before the title, with move after it.
+Each alignment accepts `left` or `right`. The example configuration enables close before the title and move after it; minimize and zoom are disabled by default.
+
+Set `show_text = false` to hide the title text while keeping the title tab and its controls. Title-tab corner rounding can be controlled with `rounding`, in pixels. A single value applies to all corners; a four-value table is ordered top-left, top-right, bottom-right, bottom-left:
+
+```lua
+rounding = { 6, 6, 0, 0 },
+padding = { 4, 8, 4, 8 },
+```
+
+The rounding values are ordered top-left, top-right, bottom-right, bottom-left. Padding values are ordered top, right, bottom, left and set outer spacing around the tab in pixels.
 
 The plugin must be rebuilt after a Hyprland ABI update. Do not copy the compiled `.so` between different Hyprland builds unless the ABI matches.
 

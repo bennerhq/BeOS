@@ -9,6 +9,7 @@
 #include <hyprland/src/config/values/types/FontWeightValue.hpp>
 
 #include <optional>
+#include <array>
 
 inline HANDLE PHANDLE = nullptr;
 
@@ -47,11 +48,15 @@ struct SGlobalState {
     eBeOSTabPosition          tabPosition = eBeOSTabPosition::TOP_LEFT;
     bool                      tabAtEnd = false;
     bool                      showCloseButton = true;
-    bool                      showMinimizeButton = true;
-    bool                      showZoomButton  = true;
+    bool                      showMinimizeButton = false;
+    bool                      showZoomButton  = false;
     bool                      showMoveButton  = true;
     bool                      showTitle      = true;
-    bool                      rotateVerticalTitle = true;
+    std::array<int, 4>        titleRounding = {0, 0, 0, 0};
+    int                       titlePaddingTop = 0;
+    int                       titlePaddingRight = 0;
+    int                       titlePaddingBottom = 0;
+    int                       titlePaddingLeft = 0;
     std::string               buttonAlignment = "split";
     std::string               closeAlignment = "left";
     std::string               minimizeAlignment = "left";

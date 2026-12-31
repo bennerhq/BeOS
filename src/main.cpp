@@ -214,7 +214,12 @@ static int configureLua(lua_State* L) {
     auto showZoom      = g_pGlobalState->showZoomButton;
     auto showMove      = g_pGlobalState->showMoveButton;
     auto showTitle     = g_pGlobalState->showTitle;
-    auto rotateTitle   = g_pGlobalState->rotateVerticalTitle;
+    auto titleText     = g_pGlobalState->showTitle;
+    auto titleRounding = g_pGlobalState->titleRounding;
+    auto titlePaddingTop = g_pGlobalState->titlePaddingTop;
+    auto titlePaddingRight = g_pGlobalState->titlePaddingRight;
+    auto titlePaddingBottom = g_pGlobalState->titlePaddingBottom;
+    auto titlePaddingLeft = g_pGlobalState->titlePaddingLeft;
     auto closeIcon     = g_pGlobalState->closeIcon;
     auto minimizeIcon  = g_pGlobalState->minimizeIcon;
     auto zoomIcon      = g_pGlobalState->zoomIcon;
@@ -371,34 +376,63 @@ static int configureLua(lua_State* L) {
         lua_pop(L, 1);
     }
 
-    lua_getfield(L, 1, "title");
+    lua_getfield(L, 1, "show_text");
     if (!lua_isnil(L, -1)) {
-        if (!lua_istable(L, -1)) {
+        if (!lua_isboolean(L, -1)) {
             lua_pop(L, 1);
-            return Config::Lua::Bindings::Internal::configError(L, "configure: title must be a table");
+            return Config::Lua::Bindings::Internal::configError(L, "configure: show_text must be boolean");
         }
-        const auto titleIndex = lua_absindex(L, -1);
-        lua_getfield(L, titleIndex, "enabled");
-        if (!lua_isnil(L, -1)) {
-            if (!lua_isboolean(L, -1)) {
-                lua_pop(L, 2);
-                return Config::Lua::Bindings::Internal::configError(L, "configure: title.enabled must be boolean");
-            }
-            showTitle = lua_toboolean(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, titleIndex, "rotate_vertical");
-        if (!lua_isnil(L, -1)) {
-            if (!lua_isboolean(L, -1)) {
-                lua_pop(L, 2);
-                return Config::Lua::Bindings::Internal::configError(L, "configure: title.rotate_vertical must be boolean");
-            }
-            rotateTitle = lua_toboolean(L, -1);
-        }
-        lua_pop(L, 2);
-    } else {
-        lua_pop(L, 1);
+        titleText = lua_toboolean(L, -1);
     }
+    lua_pop(L, 1);
+
+    const auto configIndex = 1;
+    lua_getfield(L, configIndex, "rounding");
+    if (!lua_isnil(L, -1)) {
+        if (lua_isinteger(L, -1)) {
+            const auto radius = lua_tointeger(L, -1);
+            if (radius < 0) {
+                lua_pop(L, 1);
+                    return Config::Lua::Bindings::Internal::configError(L, "configure: rounding must be non-negative");
+            }
+            titleRounding.fill(radius);
+        } else if (lua_istable(L, -1) && lua_rawlen(L, -1) == 4) {
+            const auto roundingIndex = lua_absindex(L, -1);
+            for (int i = 0; i < 4; ++i) {
+                lua_rawgeti(L, roundingIndex, i + 1);
+                if (!lua_isinteger(L, -1) || lua_tointeger(L, -1) < 0) {
+                    lua_pop(L, 2);
+                        return Config::Lua::Bindings::Internal::configError(L, "configure: rounding values must be non-negative integers");
+                }
+                titleRounding[i] = lua_tointeger(L, -1);
+                lua_pop(L, 1);
+            }
+        } else {
+            lua_pop(L, 1);
+            return Config::Lua::Bindings::Internal::configError(L, "configure: rounding must be an integer or a table of four integers");
+        }
+    }
+    lua_pop(L, 1);
+
+    lua_getfield(L, configIndex, "padding");
+    if (!lua_isnil(L, -1)) {
+        if (!lua_istable(L, -1) || lua_rawlen(L, -1) != 4) {
+            lua_pop(L, 1);
+            return Config::Lua::Bindings::Internal::configError(L, "configure: padding must be a table of four integers");
+        }
+        const auto paddingIndex = lua_absindex(L, -1);
+        int* const paddingValues[] = {&titlePaddingTop, &titlePaddingRight, &titlePaddingBottom, &titlePaddingLeft};
+        for (int i = 0; i < 4; ++i) {
+            lua_rawgeti(L, paddingIndex, i + 1);
+            if (!lua_isinteger(L, -1) || lua_tointeger(L, -1) < 0) {
+                lua_pop(L, 2);
+                return Config::Lua::Bindings::Internal::configError(L, "configure: padding values must be non-negative integers");
+            }
+            *paddingValues[i] = lua_tointeger(L, -1);
+            lua_pop(L, 1);
+        }
+    }
+    lua_pop(L, 1);
 
     lua_getfield(L, 1, "buttons");
     if (!lua_isnil(L, -1)) {
@@ -443,8 +477,13 @@ static int configureLua(lua_State* L) {
     g_pGlobalState->showMinimizeButton = showMinimize;
     g_pGlobalState->showZoomButton  = showZoom;
     g_pGlobalState->showMoveButton  = showMove;
+    showTitle = titleText;
     g_pGlobalState->showTitle       = showTitle;
-    g_pGlobalState->rotateVerticalTitle = rotateTitle;
+    g_pGlobalState->titleRounding = titleRounding;
+    g_pGlobalState->titlePaddingTop = titlePaddingTop;
+    g_pGlobalState->titlePaddingRight = titlePaddingRight;
+    g_pGlobalState->titlePaddingBottom = titlePaddingBottom;
+    g_pGlobalState->titlePaddingLeft = titlePaddingLeft;
     g_pGlobalState->buttonAlignment   = std::move(buttonAlignment);
     g_pGlobalState->closeAlignment = std::move(closeAlignment);
     g_pGlobalState->minimizeAlignment = std::move(minimizeAlignment);

@@ -4,19 +4,19 @@
 hl.plugin.hyprbars.configure({
   -- Position numbers run clockwise around the window frame:
   --
-  --          0 -------- 1
-  --          |          |
-  --          7          2
-  --          |          |
-  --          6          3
-  --          |          |
-  --          5 -------- 4
+  --      0         1
+  --    + ----------- +
+  --  7 |             | 2
+  --    |             |
+  --    |             |
+  --    |             |
+  --  6 |             | 3
+  --    + ----------- +
+  --      5         4
   position = 0,
-
-  title = {
-    enabled = true,
-    rotate_vertical = true,
-  },
+  show_text = true,
+  rounding = { 0, 0, 0, 0 },
+  padding = { 0, 0, 0, 0 },
 
   buttons = {
     close = {
@@ -25,12 +25,12 @@ hl.plugin.hyprbars.configure({
       alignment = "left",
     },
     minimize = {
-      enabled = true,
+      enabled = false,
       icon = "−",
       alignment = "left",
     },
     zoom = {
-      enabled = true,
+      enabled = false,
       icon = "⛶",
       alignment = "left",
     },

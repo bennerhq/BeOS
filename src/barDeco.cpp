@@ -68,6 +68,19 @@ static bool isVerticalTab() {
     return g_pGlobalState->tabEdge == eBeOSTabEdge::LEFT || g_pGlobalState->tabEdge == eBeOSTabEdge::RIGHT;
 }
 
+static CBox applyTitlePadding(CBox box) {
+    const auto left = static_cast<double>(g_pGlobalState->titlePaddingLeft);
+    const auto right = static_cast<double>(g_pGlobalState->titlePaddingRight);
+    const auto top = static_cast<double>(g_pGlobalState->titlePaddingTop);
+    const auto bottom = static_cast<double>(g_pGlobalState->titlePaddingBottom);
+
+    box.x += left;
+    box.y += top;
+    box.w = std::max(0.0, box.w - left - right);
+    box.h = std::max(0.0, box.h - top - bottom);
+    return box;
+}
+
 double CHyprBar::verticalTabLength() const {
     const double padding = g_pGlobalState->config.barPadding->value();
     const double buttonPadding = g_pGlobalState->config.barButtonPadding->value();
@@ -571,9 +584,8 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
     const auto PWORKSPACE      = PWINDOW->m_workspace;
     const auto WORKSPACEOFFSET = PWORKSPACE && !(PWINDOW->m_state & Desktop::View::WINDOW_STATE_PINNED) ? PWORKSPACE->m_renderOffset->value() : Vector2D();
 
-    const auto ROUNDING = PWINDOW->presentation().rounding() + (PRECEDENCE ? 0 : PWINDOW->presentation().borderSize());
-
-    const auto scaledRounding = ROUNDING > 0 ? ROUNDING * pMonitor->m_scale - 2 /* idk why but otherwise it looks bad due to the gaps */ : 0;
+    const auto WINDOW_ROUNDING = PWINDOW->presentation().rounding() + (PRECEDENCE ? 0 : PWINDOW->presentation().borderSize());
+    const auto scaledWindowRounding = WINDOW_ROUNDING > 0 ? WINDOW_ROUNDING * pMonitor->m_scale - 2 : 0;
 
     const auto SCALED_HEIGHT = sc<int>(HEIGHT);
     if (g_pGlobalState->tabEdge == eBeOSTabEdge::TOP)
@@ -608,8 +620,9 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
                                    Vector2D{DECOBOX.w * pMonitor->m_scale, HEIGHT * pMonitor->m_scale};
 
     CBox       titleBarBox = {DECOBOX.x - pMonitor->m_position.x, DECOBOX.y - pMonitor->m_position.y, VERTICAL ? HEIGHT : DECOBOX.w,
-                              VERTICAL ? TAB_LENGTH : HEIGHT + (g_pGlobalState->tabEdge == eBeOSTabEdge::BOTTOM ? 0 : ROUNDING * 3) /* top tabs fill the rounded edge */};
+                              VERTICAL ? TAB_LENGTH : HEIGHT};
 
+    titleBarBox = applyTitlePadding(titleBarBox);
     titleBarBox.translate(PWINDOW->presentation().floatingOffset()).scale(pMonitor->m_scale).round();
 
     if (titleBarBox.w < 1 || titleBarBox.h < 1)
@@ -617,7 +630,7 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
 
     g_pHyprOpenGL->scissor(ctx, titleBarBox);
 
-    if (ROUNDING) {
+    if (WINDOW_ROUNDING) {
         // the +1 is a shit garbage temp fix until renderRect supports an alpha matte
         CBox windowBox = {PWINDOW->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT).x + PWINDOW->presentation().floatingOffset().x - pMonitor->m_position.x + 1,
                           PWINDOW->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT).y + PWINDOW->presentation().floatingOffset().y - pMonitor->m_position.y + 1,
@@ -638,14 +651,14 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
 
         windowBox.translate(WORKSPACEOFFSET).scale(pMonitor->m_scale).round();
         g_pHyprOpenGL->renderRect(ctx, windowBox, CHyprColor(0, 0, 0, 0),
-                                  CHyprOpenGLImpl::SRectRenderData{.round = sc<int>(scaledRounding), .roundingPower = m_pWindow->presentation().roundingPower()});
+                                  CHyprOpenGLImpl::SRectRenderData{.round = sc<int>(scaledWindowRounding), .roundingPower = m_pWindow->presentation().roundingPower()});
         glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
 
         glStencilFunc(GL_NOTEQUAL, 1, -1);
         glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
     }
 
-    const auto TAB_WIDTH = VERTICAL ? BARBUF.x : std::min(BARBUF.x, desiredTabWidth() * pMonitor->m_scale);
+    const auto TAB_WIDTH = VERTICAL ? titleBarBox.w : std::min(titleBarBox.w, desiredTabWidth() * pMonitor->m_scale);
     CBox tabBarBox = titleBarBox;
     if (!VERTICAL) {
         tabBarBox.w = TAB_WIDTH;
@@ -653,15 +666,46 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
             tabBarBox.x += titleBarBox.w - TAB_WIDTH;
     }
 
-    // The decoration is positioned outside the frame. Only the compact tab is
-    // rendered here; the window's own border remains underneath it.
-    if (SHOULDBLUR)
-        g_pHyprOpenGL->renderRect(
-            ctx, tabBarBox, color,
-            CHyprOpenGLImpl::SRectRenderData{.round = sc<int>(scaledRounding), .roundingPower = m_pWindow->presentation().roundingPower(), .blur = true, .blurA = a});
-    else
-        g_pHyprOpenGL->renderRect(ctx, tabBarBox, color,
-                                  CHyprOpenGLImpl::SRectRenderData{.round = sc<int>(scaledRounding), .roundingPower = m_pWindow->presentation().roundingPower()});
+    std::array<int, 4> scaledTabRounding;
+    for (size_t i = 0; i < scaledTabRounding.size(); ++i)
+        scaledTabRounding[i] = std::min<int>(std::round(g_pGlobalState->titleRounding[i] * pMonitor->m_scale), std::min(tabBarBox.w, tabBarBox.h) / 2.0);
+
+    const auto renderTabRect = [&](const CBox& box, const int rounding) {
+        if (box.w < 1 || box.h < 1)
+            return;
+        g_pHyprOpenGL->renderRect(ctx, box, color,
+                                  CHyprOpenGLImpl::SRectRenderData{.round = rounding, .roundingPower = m_pWindow->presentation().roundingPower(), .blur = SHOULDBLUR, .blurA = a});
+    };
+
+    const auto tl = static_cast<double>(scaledTabRounding[0]);
+    const auto tr = static_cast<double>(scaledTabRounding[1]);
+    const auto br = static_cast<double>(scaledTabRounding[2]);
+    const auto bl = static_cast<double>(scaledTabRounding[3]);
+    const auto top = std::max(tl, tr);
+    const auto right = std::max(tr, br);
+    const auto bottom = std::max(bl, br);
+    const auto left = std::max(tl, bl);
+
+    renderTabRect({tabBarBox.x + left, tabBarBox.y, std::max(0.0, tabBarBox.w - left - right), tabBarBox.h}, 0);
+    renderTabRect({tabBarBox.x, tabBarBox.y + top, tabBarBox.w, std::max(0.0, tabBarBox.h - top - bottom)}, 0);
+    renderTabRect({tabBarBox.x + tl, tabBarBox.y, std::max(0.0, tabBarBox.w - tl - tr), top}, 0);
+    renderTabRect({tabBarBox.x + bl, tabBarBox.y + tabBarBox.h - bottom, std::max(0.0, tabBarBox.w - bl - br), bottom}, 0);
+    renderTabRect({tabBarBox.x, tabBarBox.y + tl, left, std::max(0.0, tabBarBox.h - tl - bl)}, 0);
+    renderTabRect({tabBarBox.x + tabBarBox.w - right, tabBarBox.y + tr, right, std::max(0.0, tabBarBox.h - tr - br)}, 0);
+
+    const std::array<CBox, 4> cornerScissors = {
+        CBox{tabBarBox.x, tabBarBox.y, tl, tl},
+        CBox{tabBarBox.x + tabBarBox.w - tr, tabBarBox.y, tr, tr},
+        CBox{tabBarBox.x + tabBarBox.w - br, tabBarBox.y + tabBarBox.h - br, br, br},
+        CBox{tabBarBox.x, tabBarBox.y + tabBarBox.h - bl, bl, bl},
+    };
+    for (size_t i = 0; i < cornerScissors.size(); ++i) {
+        if (scaledTabRounding[i] == 0)
+            continue;
+        g_pHyprOpenGL->scissor(ctx, cornerScissors[i]);
+        renderTabRect(tabBarBox, scaledTabRounding[i]);
+    }
+    g_pHyprOpenGL->scissor(ctx, tabBarBox);
 
     // render title
     const int  SCALEDTEXTSIZE = std::round(g_pGlobalState->config.barTextSize->value() * pMonitor->m_scale);
@@ -695,7 +739,7 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
         }
     }
 
-    if (ROUNDING) {
+    if (WINDOW_ROUNDING) {
         // cleanup stencil
         glClearStencil(0);
         glClear(GL_STENCIL_BUFFER_BIT);
@@ -704,7 +748,8 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
         glStencilFunc(GL_ALWAYS, 1, 0xFF);
     }
 
-    CBox textBox = {tabBarBox.x, tabBarBox.y, TAB_WIDTH, BARBUF.y};
+    const auto contentHeight = std::min(tabBarBox.h, BARBUF.y);
+    CBox textBox = {tabBarBox.x, tabBarBox.y + (tabBarBox.h - contentHeight) / 2.0, TAB_WIDTH, contentHeight};
     if (!VERTICAL && ENABLETITLE && m_pTextTex) {
         const auto BARPADDING       = g_pGlobalState->config.barPadding->value();
         const auto BARBUTTONPADDING = g_pGlobalState->config.barButtonPadding->value();
@@ -725,7 +770,7 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
         const auto availableTitleWidth = TAB_WIDTH - leftButtonSpace - rightButtonSpace;
         const auto xOffset              = ALIGN == "center" ? std::round(leftButtonSpace + (availableTitleWidth - m_pTextTex->m_size.x) / 2.0) :
                                                                std::round(leftButtonSpace);
-        const auto yOffset           = std::round((BARBUF.y - m_pTextTex->m_size.y) / 2.0);
+        const auto yOffset           = std::round((textBox.h - m_pTextTex->m_size.y) / 2.0);
         CBox       titleBox          = {textBox.x + xOffset, textBox.y + yOffset, m_pTextTex->m_size.x, m_pTextTex->m_size.y};
 
         // The title texture is measured at the maximum possible width so a
@@ -745,7 +790,7 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
         g_pHyprOpenGL->scissor(ctx, tabBarBox);
     }
 
-    if (VERTICAL && ENABLETITLE && g_pGlobalState->rotateVerticalTitle && m_pTextTex) {
+    if (VERTICAL && ENABLETITLE && m_pTextTex) {
         const auto BARPADDING = g_pGlobalState->config.barPadding->value() * pMonitor->m_scale;
         double titleY = tabBarBox.y + BARPADDING;
         if (g_pGlobalState->showCloseButton && !g_pGlobalState->buttons.empty())
@@ -881,13 +926,14 @@ CBox CHyprBar::assignedBoxGlobal() {
 
 CBox CHyprBar::tabBoxGlobal() {
     auto box = assignedBoxGlobal();
+    box = applyTitlePadding(box);
     if (isVerticalTab()) {
         box.w = std::min(box.w, static_cast<double>(g_pGlobalState->config.barHeight->value()));
         box.h = std::min(box.h, verticalTabLength());
     } else {
         box.w = std::min(box.w, desiredTabWidth());
         if (g_pGlobalState->tabAtEnd)
-            box.x += assignedBoxGlobal().w - box.w;
+            box.x += assignedBoxGlobal().w - g_pGlobalState->titlePaddingLeft - g_pGlobalState->titlePaddingRight - box.w;
     }
     return box;
 }
