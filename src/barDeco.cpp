@@ -49,6 +49,17 @@ static bool isVerticalTab() {
     return g_pGlobalState->tabEdge == eBeOSTabEdge::LEFT || g_pGlobalState->tabEdge == eBeOSTabEdge::RIGHT;
 }
 
+static double verticalTabLength() {
+    const double padding = g_pGlobalState->config.barPadding->value();
+    const double buttonPadding = g_pGlobalState->config.barButtonPadding->value();
+    double length = padding * 2.0 + buttonPadding;
+    for (size_t i = 0; i < g_pGlobalState->buttons.size(); ++i) {
+        if (isBeOSButton(i))
+            length += g_pGlobalState->buttons[i].size + buttonPadding;
+    }
+    return length;
+}
+
 static CHyprColor configColor(Config::INTEGER color) {
     return CHyprColor{sc<uint64_t>(color)};
 }
@@ -323,7 +334,14 @@ void CHyprBar::handleUpEvent(Event::SCallbackInfo& info) {
                 bar->damageEntire();
         }
 
-        g_pGlobalState->tabEdge = static_cast<eBeOSTabEdge>((static_cast<uint8_t>(g_pGlobalState->tabEdge) + 1) % 4);
+        if (g_pGlobalState->tabEdge == eBeOSTabEdge::TOP)
+            g_pGlobalState->tabEdge = eBeOSTabEdge::RIGHT;
+        else if (g_pGlobalState->tabEdge == eBeOSTabEdge::RIGHT)
+            g_pGlobalState->tabEdge = eBeOSTabEdge::BOTTOM;
+        else if (g_pGlobalState->tabEdge == eBeOSTabEdge::BOTTOM)
+            g_pGlobalState->tabEdge = eBeOSTabEdge::LEFT;
+        else
+            g_pGlobalState->tabEdge = eBeOSTabEdge::TOP;
         for (auto& weakBar : g_pGlobalState->bars) {
             if (const auto bar = weakBar.lock()) {
                 g_pDecorationPositioner->repositionDeco(bar.get());
@@ -538,7 +556,7 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
     const auto DECOBOX = assignedBoxGlobal();
 
     const bool VERTICAL = isVerticalTab();
-    const auto TAB_LENGTH = desiredTabWidth();
+    const auto TAB_LENGTH = VERTICAL ? verticalTabLength() : desiredTabWidth();
     const auto BARBUF = VERTICAL ? Vector2D{HEIGHT * pMonitor->m_scale, TAB_LENGTH * pMonitor->m_scale} :
                                    Vector2D{DECOBOX.w * pMonitor->m_scale, HEIGHT * pMonitor->m_scale};
 
@@ -734,14 +752,26 @@ CBox CHyprBar::assignedBoxGlobal() {
     const auto PWORKSPACE      = m_pWindow->m_workspace;
     const auto WORKSPACEOFFSET = PWORKSPACE && !(m_pWindow->m_state & Desktop::View::WINDOW_STATE_PINNED) ? PWORKSPACE->m_renderOffset->value() : Vector2D();
 
-    return box.translate(WORKSPACEOFFSET);
+    box = box.translate(WORKSPACEOFFSET);
+
+    if (isVerticalTab()) {
+        const auto WINDOWPOS = m_pWindow->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT) + WORKSPACEOFFSET;
+        const auto WINDOWSIZE = m_pWindow->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
+        const auto TABHEIGHT = verticalTabLength();
+        box.w = g_pGlobalState->config.barHeight->value();
+        box.h = TABHEIGHT;
+        box.y = WINDOWPOS.y;
+        box.x = g_pGlobalState->tabEdge == eBeOSTabEdge::LEFT ? WINDOWPOS.x - box.w : WINDOWPOS.x + WINDOWSIZE.x;
+    }
+
+    return box;
 }
 
 CBox CHyprBar::tabBoxGlobal() {
     auto box = assignedBoxGlobal();
     if (isVerticalTab()) {
         box.w = std::min(box.w, static_cast<double>(g_pGlobalState->config.barHeight->value()));
-        box.h = std::min(box.h, desiredTabWidth());
+        box.h = std::min(box.h, verticalTabLength());
     } else {
         box.w = std::min(box.w, desiredTabWidth());
     }
