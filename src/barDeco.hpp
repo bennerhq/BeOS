@@ -11,7 +11,6 @@
 #include <hyprland/src/helpers/AnimatedVariable.hpp>
 #include <hyprland/src/helpers/time/Time.hpp>
 #include <hyprland/src/helpers/signal/Signal.hpp>
-#include <hyprland/src/managers/eventLoop/EventLoopTimer.hpp>
 #include "globals.hpp"
 
 #define private public
@@ -73,8 +72,6 @@ class CHyprBar : public IHyprWindowDecoration {
     bool                       m_bWindowHasFocus    = false;
     std::optional<CHyprColor>  m_bForcedBarColor;
     std::optional<CHyprColor>  m_bForcedTitleColor;
-    SP<CEventLoopTimer>         m_titleUpdateTimer;
-    bool                        m_bTitleUpdatePending = false;
     std::optional<std::string> m_forcedTitle;
 
     Time::steady_tp            m_lastMouseDown = Time::steadyNow();
@@ -93,7 +90,6 @@ class CHyprBar : public IHyprWindowDecoration {
     void onTouchUp(Event::SCallbackInfo& info, ITouch::SUpEvent e);
     void onMouseMove(Vector2D coords);
     void onTouchMove(Event::SCallbackInfo& info, ITouch::SMotionEvent e);
-    void scheduleTitleUpdate();
 
     void handleDownEvent(Event::SCallbackInfo& info, std::optional<ITouch::SDownEvent> touchEvent);
     void handleUpEvent(Event::SCallbackInfo& info);
