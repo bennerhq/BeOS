@@ -14,6 +14,7 @@
 #include <hyprland/src/managers/input/InputManager.hpp>
 #include <hyprland/src/render/Renderer.hpp>
 #include <hyprland/src/config/ConfigManager.hpp>
+#include <hyprland/src/config/shared/complex/ComplexDataTypes.hpp>
 #include <hyprland/src/config/shared/animation/AnimationTree.hpp>
 #include <hyprland/src/config/shared/parserUtils/ParserUtils.hpp>
 #include <hyprland/src/config/supplementary/executor/Executor.hpp>
@@ -62,6 +63,21 @@ static double verticalTabLength() {
 
 static CHyprColor configColor(Config::INTEGER color) {
     return CHyprColor{sc<uint64_t>(color)};
+}
+
+static std::optional<CHyprColor> frameBorderColor(const bool active) {
+    static auto ACTIVE_BORDER   = CConfigValue<Config::IComplexConfigValue>("general:col.active_border");
+    static auto INACTIVE_BORDER = CConfigValue<Config::IComplexConfigValue>("general:col.inactive_border");
+
+    const auto& value = active ? ACTIVE_BORDER : INACTIVE_BORDER;
+    if (!value.good())
+        return std::nullopt;
+
+    const auto gradient = dynamic_cast<const Config::CGradientValueData*>(value.ptr());
+    if (!gradient || gradient->m_colors.empty())
+        return std::nullopt;
+
+    return gradient->m_colors.front();
 }
 
 static std::string trimTitle(const std::string& title) {
@@ -525,7 +541,7 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
         m_bButtonsDirty = true;
     }
 
-    const CHyprColor DEST_COLOR = m_bForcedBarColor.value_or(configColor(BARCOLOR));
+    const CHyprColor DEST_COLOR = frameBorderColor(currentWindowFocus).value_or(m_bForcedBarColor.value_or(configColor(BARCOLOR)));
     if (DEST_COLOR != m_cRealBarColor->goal())
         *m_cRealBarColor = DEST_COLOR;
 
