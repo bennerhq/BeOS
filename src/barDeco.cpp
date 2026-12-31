@@ -43,7 +43,21 @@ static constexpr double BEOS_TAB_MIN_WIDTH = 80.0;
 static constexpr double BEOS_TAB_MAX_WIDTH = 480.0;
 
 static bool isBeOSButton(const size_t index) {
-    return index == 0 || index == 2 || index == 3;
+    if (index == 0)
+        return g_pGlobalState->showCloseButton;
+    if (index == 2)
+        return g_pGlobalState->showZoomButton;
+    if (index == 3)
+        return g_pGlobalState->showMoveButton;
+    return false;
+}
+
+static const std::string& beOSButtonIcon(const size_t index) {
+    if (index == 0)
+        return g_pGlobalState->closeIcon;
+    if (index == 2)
+        return g_pGlobalState->zoomIcon;
+    return g_pGlobalState->moveIcon;
 }
 
 static bool isVerticalTab() {
@@ -459,12 +473,7 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
         const auto scaledButtonsPad = BARBUTTONPADDING * scale;
         const bool left = i == 0;
 
-        if (i == 2)
-            button.icon = "⛶";
-        else if (i == 3)
-            button.icon = "✣";
-        else if (i == 0)
-            button.icon = "□";
+        button.icon = beOSButtonIcon(i);
 
         const auto fgcol = m_bForcedTitleColor.value_or(configColor(g_pGlobalState->config.textColor->value()));
         const bool NEEDICON = !button.icon.empty() &&

@@ -33,6 +33,12 @@ struct SGlobalState {
     std::vector<SHyprButton>  buttons;
     std::vector<WP<CHyprBar>> bars;
     eBeOSTabEdge              tabEdge = eBeOSTabEdge::TOP;
+    bool                      showCloseButton = true;
+    bool                      showZoomButton  = true;
+    bool                      showMoveButton  = true;
+    std::string               closeIcon       = "□";
+    std::string               zoomIcon        = "⛶";
+    std::string               moveIcon        = "✣";
     uint32_t                  nobarRuleIdx      = 0;
     uint32_t                  barColorRuleIdx   = 0;
     uint32_t                  titleColorRuleIdx = 0;

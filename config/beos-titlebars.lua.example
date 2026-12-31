@@ -1,0 +1,22 @@
+-- User-local BeOS title-tab preferences.
+-- Copy this file to ~/.config/hypr/beos-titlebars.lua.
+
+hl.plugin.hyprbars.configure({
+  -- top, right, bottom, or left
+  position = "top",
+
+  buttons = {
+    close = {
+      enabled = true,
+      icon = "□",
+    },
+    zoom = {
+      enabled = true,
+      icon = "⛶",
+    },
+    move = {
+      enabled = true,
+      icon = "✣",
+    },
+  },
+})

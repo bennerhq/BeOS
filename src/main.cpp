@@ -156,6 +156,108 @@ int setLuaTitle(lua_State* L) {
     return 0;
 }
 
+static bool readLuaButtonConfig(lua_State* L, const int buttonsIndex, const char* name, bool& enabled, std::string& icon) {
+    lua_getfield(L, buttonsIndex, name);
+    if (lua_isnil(L, -1)) {
+        lua_pop(L, 1);
+        return true;
+    }
+    if (!lua_istable(L, -1)) {
+        lua_pop(L, 1);
+        return false;
+    }
+
+    const auto buttonIndex = lua_absindex(L, -1);
+    lua_getfield(L, buttonIndex, "enabled");
+    if (!lua_isnil(L, -1)) {
+        if (!lua_isboolean(L, -1)) {
+            lua_pop(L, 2);
+            return false;
+        }
+        enabled = lua_toboolean(L, -1);
+    }
+    lua_pop(L, 1);
+
+    lua_getfield(L, buttonIndex, "icon");
+    if (!lua_isnil(L, -1)) {
+        if (!lua_isstring(L, -1)) {
+            lua_pop(L, 2);
+            return false;
+        }
+        icon = lua_tostring(L, -1);
+    }
+    lua_pop(L, 2);
+    return true;
+}
+
+static int configureLua(lua_State* L) {
+    if (!lua_istable(L, 1))
+        return Config::Lua::Bindings::Internal::configError(L, "configure: expected a table");
+
+    auto edge          = g_pGlobalState->tabEdge;
+    auto showClose     = g_pGlobalState->showCloseButton;
+    auto showZoom      = g_pGlobalState->showZoomButton;
+    auto showMove      = g_pGlobalState->showMoveButton;
+    auto closeIcon     = g_pGlobalState->closeIcon;
+    auto zoomIcon      = g_pGlobalState->zoomIcon;
+    auto moveIcon      = g_pGlobalState->moveIcon;
+
+    lua_getfield(L, 1, "position");
+    if (!lua_isnil(L, -1)) {
+        if (!lua_isstring(L, -1)) {
+            lua_pop(L, 1);
+            return Config::Lua::Bindings::Internal::configError(L, "configure: position must be top, right, bottom, or left");
+        }
+        const std::string position = lua_tostring(L, -1);
+        if (position == "top")
+            edge = eBeOSTabEdge::TOP;
+        else if (position == "right")
+            edge = eBeOSTabEdge::RIGHT;
+        else if (position == "bottom")
+            edge = eBeOSTabEdge::BOTTOM;
+        else if (position == "left")
+            edge = eBeOSTabEdge::LEFT;
+        else {
+            lua_pop(L, 1);
+            return Config::Lua::Bindings::Internal::configError(L, "configure: position must be top, right, bottom, or left");
+        }
+    }
+    lua_pop(L, 1);
+
+    lua_getfield(L, 1, "buttons");
+    if (!lua_isnil(L, -1)) {
+        if (!lua_istable(L, -1)) {
+            lua_pop(L, 1);
+            return Config::Lua::Bindings::Internal::configError(L, "configure: buttons must be a table");
+        }
+        const auto buttonsIndex = lua_absindex(L, -1);
+        if (!readLuaButtonConfig(L, buttonsIndex, "close", showClose, closeIcon) ||
+            !readLuaButtonConfig(L, buttonsIndex, "zoom", showZoom, zoomIcon) ||
+            !readLuaButtonConfig(L, buttonsIndex, "move", showMove, moveIcon)) {
+            lua_pop(L, 1);
+            return Config::Lua::Bindings::Internal::configError(L, "configure: each button needs boolean enabled and string icon values");
+        }
+    }
+    lua_pop(L, 1);
+
+    g_pGlobalState->tabEdge         = edge;
+    g_pGlobalState->showCloseButton = showClose;
+    g_pGlobalState->showZoomButton  = showZoom;
+    g_pGlobalState->showMoveButton  = showMove;
+    g_pGlobalState->closeIcon       = std::move(closeIcon);
+    g_pGlobalState->zoomIcon        = std::move(zoomIcon);
+    g_pGlobalState->moveIcon        = std::move(moveIcon);
+
+    for (auto& weakBar : g_pGlobalState->bars) {
+        if (const auto bar = weakBar.lock()) {
+            bar->m_bButtonsDirty = true;
+            g_pDecorationPositioner->repositionDeco(bar.get());
+            bar->damageEntire();
+        }
+    }
+    return 0;
+}
+
 APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     PHANDLE = handle;
 
@@ -230,6 +332,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 
     HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "add_button", ::newLuaButton);
     HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "set_title", ::setLuaTitle);
+    HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "configure", ::configureLua);
 
     static auto P4 = Event::bus()->m_events.config.preReload.listen([&] { onPreConfigReload(); });
     static auto P5 = Event::bus()->m_events.config.reloaded.listen([&] { onConfigReloaded(); });
