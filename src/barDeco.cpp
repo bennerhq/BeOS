@@ -501,14 +501,15 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
 
     const auto scaledRounding = ROUNDING > 0 ? ROUNDING * pMonitor->m_scale - 2 /* idk why but otherwise it looks bad due to the gaps */ : 0;
 
-    m_seExtents = {{0, sc<int>(HEIGHT)}, {}};
+    const auto SCALED_HEIGHT = sc<int>(HEIGHT);
+    m_seExtents = g_pGlobalState->bottomTabs ? SBoxExtents{{0, 0}, {0, SCALED_HEIGHT}} : SBoxExtents{{0, SCALED_HEIGHT}, {0, 0}};
 
     const auto DECOBOX = assignedBoxGlobal();
 
-    const auto BARBUF = DECOBOX.size() * pMonitor->m_scale;
+    const auto BARBUF = Vector2D{DECOBOX.w * pMonitor->m_scale, HEIGHT * pMonitor->m_scale};
 
     CBox       titleBarBox = {DECOBOX.x - pMonitor->m_position.x, DECOBOX.y - pMonitor->m_position.y, DECOBOX.w,
-                              DECOBOX.h + ROUNDING * 3 /* to fill the bottom cuz we can't disable rounding there */};
+                              HEIGHT + ROUNDING * 3 /* to fill the edge near rounded windows */};
 
     titleBarBox.translate(PWINDOW->presentation().floatingOffset()).scale(pMonitor->m_scale).round();
 
