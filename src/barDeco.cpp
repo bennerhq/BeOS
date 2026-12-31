@@ -265,7 +265,8 @@ void CHyprBar::handleDownEvent(Event::SCallbackInfo& info, std::optional<ITouch:
     const auto BARPADDING       = g_pGlobalState->config.barPadding->value();
     const auto ON_DOUBLE_CLICK  = g_pGlobalState->config.onDoubleClick->value();
 
-    if (!VECINRECT(COORDS, 0, 0, tabBoxGlobal().w, HEIGHT - 1)) {
+    const auto TAB_INPUT_HEIGHT = isVerticalTab() ? tabBoxGlobal().h : HEIGHT - 1;
+    if (!VECINRECT(COORDS, 0, 0, tabBoxGlobal().w, TAB_INPUT_HEIGHT)) {
 
         if (m_bDraggingThis) {
             if (m_bTouchEv)
