@@ -2,8 +2,11 @@
 -- Copy this file to ~/.config/hypr/beos-titlebars.lua.
 
 hl.plugin.hyprbars.configure({
-  -- top, right, bottom, left
-  position = "top",
+  -- x can be left/right, y can be top/bottom
+  position = {
+    x = "left",
+    y = "top",
+  },
 
   buttons = {
     close = {
