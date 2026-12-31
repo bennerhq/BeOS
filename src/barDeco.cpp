@@ -798,11 +798,24 @@ CBox CHyprBar::assignedBoxGlobal() {
     if (isVerticalTab()) {
         const auto WINDOWPOS = m_pWindow->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT) + WORKSPACEOFFSET;
         const auto WINDOWSIZE = m_pWindow->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
+        const auto BORDER = m_pWindow->presentation().borderSize();
         const auto TABHEIGHT = verticalTabLength();
+        const auto OUTER_X = WINDOWPOS.x - BORDER;
+        const auto OUTER_Y = WINDOWPOS.y - BORDER;
+        const auto OUTER_W = WINDOWSIZE.x + BORDER * 2.0;
         box.w = g_pGlobalState->config.barHeight->value();
         box.h = TABHEIGHT;
-        box.y = WINDOWPOS.y - m_pWindow->presentation().borderSize();
-        box.x = g_pGlobalState->tabEdge == eBeOSTabEdge::LEFT ? WINDOWPOS.x - box.w : WINDOWPOS.x + WINDOWSIZE.x;
+        box.y = OUTER_Y;
+        box.x = g_pGlobalState->tabEdge == eBeOSTabEdge::LEFT ? OUTER_X - box.w : OUTER_X + OUTER_W;
+    } else {
+        // The positioner reports the client geometry. The visible frame is
+        // one border width farther out, so anchor the horizontal tab to the
+        // outer frame edge as well.
+        const auto WINDOWPOS = m_pWindow->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT) + WORKSPACEOFFSET;
+        const auto WINDOWSIZE = m_pWindow->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
+        const auto BORDER = m_pWindow->presentation().borderSize();
+        box.x = WINDOWPOS.x - BORDER;
+        box.w = WINDOWSIZE.x + BORDER * 2.0;
     }
 
     return box;
