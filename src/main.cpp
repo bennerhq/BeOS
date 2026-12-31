@@ -242,6 +242,20 @@ static int configureLua(lua_State* L) {
     if (!lua_isnil(L, -1)) {
         if (lua_istable(L, -1)) {
             const auto positionIndex = lua_absindex(L, -1);
+            std::string attach;
+            lua_getfield(L, positionIndex, "attach");
+            if (!lua_isnil(L, -1)) {
+                if (!lua_isstring(L, -1)) {
+                    lua_pop(L, 2);
+                    return Config::Lua::Bindings::Internal::configError(L, "configure: position.attach must be horizontal or vertical");
+                }
+                attach = lua_tostring(L, -1);
+                if (attach != "horizontal" && attach != "vertical") {
+                    lua_pop(L, 2);
+                    return Config::Lua::Bindings::Internal::configError(L, "configure: position.attach must be horizontal or vertical");
+                }
+            }
+            lua_pop(L, 1);
             lua_getfield(L, positionIndex, "side");
             if (!lua_isnil(L, -1)) {
                 if (!lua_isstring(L, -1)) {
@@ -250,6 +264,12 @@ static int configureLua(lua_State* L) {
                 }
                 const std::string side = lua_tostring(L, -1);
                 lua_pop(L, 1);
+
+                if ((!attach.empty() && attach == "horizontal" && side != "top" && side != "bottom") ||
+                    (!attach.empty() && attach == "vertical" && side != "left" && side != "right")) {
+                    lua_pop(L, 1);
+                    return Config::Lua::Bindings::Internal::configError(L, "configure: position.attach does not match position.side");
+                }
 
                 lua_getfield(L, positionIndex, "align");
                 if (!lua_isstring(L, -1)) {
@@ -287,6 +307,12 @@ static int configureLua(lua_State* L) {
                 }
                 const std::string x = lua_tostring(L, -1);
                 lua_pop(L, 1);
+
+                if ((!attach.empty() && attach == "horizontal" && x != "top" && x != "bottom") ||
+                    (!attach.empty() && attach == "vertical" && x != "left" && x != "right")) {
+                    lua_pop(L, 1);
+                    return Config::Lua::Bindings::Internal::configError(L, "configure: position.attach does not match position.x");
+                }
 
                 lua_getfield(L, positionIndex, "y");
                 if (!lua_isstring(L, -1)) {
