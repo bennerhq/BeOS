@@ -444,7 +444,7 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
         const bool left = i == 0;
 
         if (i == 2)
-            button.icon = "▣";
+            button.icon = "⛶";
         else if (i == 3)
             button.icon = "⤢";
         else if (i == 0)
