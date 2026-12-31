@@ -2,10 +2,10 @@
 -- Copy this file to ~/.config/hypr/beos-titlebars.lua.
 
 hl.plugin.hyprbars.configure({
-  -- side = top (align left/right), bottom (align left/right),
-  --        left (align top/bottom), or right (align top/bottom)
-  -- The eight combinations are: top-left, top-right, right-top,
-  -- right-bottom, bottom-right, bottom-left, left-bottom, left-top.
+  -- Horizontal: { side = "top",    align = "left"|"right" }
+  --            { side = "bottom", align = "left"|"right" }
+  -- Vertical:   { side = "left",   align = "top"|"bottom" }
+  --            { side = "right",  align = "top"|"bottom" }
   -- Examples: { side = "top", align = "left" } or { side = "right", align = "top" }
   position = {
     side = "top", -- top, right, bottom, left
