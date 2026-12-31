@@ -802,12 +802,14 @@ CBox CHyprBar::assignedBoxGlobal() {
         const auto OUTER_X = WINDOWPOS.x - BORDER;
         const auto OUTER_Y = WINDOWPOS.y - BORDER;
         const auto OUTER_W = WINDOWSIZE.x + BORDER * 2.0;
+        const auto PMONITOR = m_pWindow->m_monitor.lock();
+        const auto SCALE = PMONITOR ? PMONITOR->m_scale : 1.0;
         const auto TABHEIGHT = verticalTabLength();
         box.w = g_pGlobalState->config.barHeight->value();
         box.h = TABHEIGHT;
         // The side tab sits outside the frame, so its top aligns with the
         // frame's outer edge rather than the client geometry edge.
-        box.y = OUTER_Y;
+        box.y = std::ceil(OUTER_Y * SCALE) / SCALE;
         box.x = g_pGlobalState->tabEdge == eBeOSTabEdge::LEFT ? OUTER_X - box.w : OUTER_X + OUTER_W;
     } else {
         const auto WINDOWPOS = m_pWindow->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT) + WORKSPACEOFFSET;
