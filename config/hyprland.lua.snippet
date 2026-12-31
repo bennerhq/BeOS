@@ -1,5 +1,15 @@
 -- Load before require("default.hypr.omarchy") so Omarchy's hyprbars setup
--- sees the ABI-matched plugin and its compatibility options.
+-- sees the ABI-matched plugin and its compatibility options. Omarchy's
+-- workspace-mode module also tries to load its stock titlebar plugin later;
+-- skip that duplicate load.
+local omarchy_titlebars = "/usr/lib/omarchy-hyprland-titlebars/titlebars.so"
+local load_plugin = hl.plugin.load
+hl.plugin.load = function(path)
+  if path == omarchy_titlebars then
+    return
+  end
+  return load_plugin(path)
+end
 hl.plugin.load(os.getenv("HOME") .. "/.local/lib/hyprland-plugins/beos-hyprbars.so")
 
 hl.config({
