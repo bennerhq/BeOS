@@ -448,7 +448,7 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
         else if (i == 3)
             button.icon = "✥";
         else if (i == 0)
-            button.icon = "✖";
+            button.icon = "✕";
 
         const auto fgcol = m_bForcedTitleColor.value_or(configColor(g_pGlobalState->config.textColor->value()));
         const bool NEEDICON = !button.icon.empty() &&
