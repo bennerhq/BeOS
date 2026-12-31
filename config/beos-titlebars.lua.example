@@ -8,9 +8,9 @@ hl.plugin.hyprbars.configure({
   --          |          |
   --          7          2
   --          |          |
-  --          6 -------- 3
-  --
-  -- 4 = bottom-right, 5 = bottom-left.
+  --          6          3
+  --          |          |
+  --          5 -------- 4
   position = 0,
 
   title = {
