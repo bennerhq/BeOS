@@ -180,8 +180,7 @@ static bool readLuaButtonConfig(lua_State* L, const int buttonsIndex, const char
     return true;
 }
 
-static bool readLuaIntegerArray4(lua_State* L, const int configIndex, const char* name, std::array<int, 4>& values, std::string& error,
-                                 const bool allowShorthand) {
+static bool readLuaIntegerArray4(lua_State* L, const int configIndex, const char* name, std::array<int, 4>& values, std::string& error) {
     lua_getfield(L, configIndex, name);
     if (lua_isnil(L, -1)) {
         lua_pop(L, 1);
@@ -199,9 +198,8 @@ static bool readLuaIntegerArray4(lua_State* L, const int configIndex, const char
     }
 
     const auto count = lua_rawlen(L, -1);
-    if (!lua_istable(L, -1) || count < 1 || count > 4 || (!allowShorthand && count != 4)) {
-        error = std::string{name} + (allowShorthand ? " must be an integer or a table of one to four integers" :
-                                                          " must be an integer or a table of four integers");
+    if (!lua_istable(L, -1) || count < 1 || count > 4) {
+        error = std::string{name} + " must be an integer or a table of one to four integers";
         lua_pop(L, 1);
         return false;
     }
@@ -219,7 +217,7 @@ static bool readLuaIntegerArray4(lua_State* L, const int configIndex, const char
         lua_pop(L, 1);
     }
 
-    values = expandBeOSMarginShorthand(shorthandValues, count);
+    values = expandBeOSTitleShorthand(shorthandValues, count);
 
     lua_pop(L, 1);
     return true;
@@ -282,10 +280,10 @@ static int configureLua(lua_State* L) {
     lua_pop(L, 1);
 
     std::string valueError;
-    if (!readLuaIntegerArray4(L, 1, "rounding", titleRounding, valueError, false))
+    if (!readLuaIntegerArray4(L, 1, "rounding", titleRounding, valueError))
         return Config::Lua::Bindings::Internal::configError(L, "configure: " + valueError);
     valueError.clear();
-    if (!readLuaIntegerArray4(L, 1, "margin", titleMargin, valueError, true))
+    if (!readLuaIntegerArray4(L, 1, "margin", titleMargin, valueError))
         return Config::Lua::Bindings::Internal::configError(L, "configure: " + valueError);
 
     lua_getfield(L, 1, "buttons");

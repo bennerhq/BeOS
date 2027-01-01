@@ -62,7 +62,7 @@ rounding = { 6, 6, 0, 0 },
 margin = { 4, 8, 4, 8 },
 ```
 
-The rounding values are ordered top-left, top-right, bottom-right, bottom-left. `margin` follows CSS shorthand: one value applies to all sides; two values mean vertical/horizontal; three mean top/horizontal/bottom; four are ordered top/right/bottom/left.
+`rounding` and `margin` accept one to four values using the same shorthand: one value repeats four times; two values expand to first/second/first/second; three values expand to first/second/third/second; four values are used as written. For `rounding`, the values are top-left, top-right, bottom-right, bottom-left. For `margin`, they are top, right, bottom, left.
 
 The plugin must be rebuilt after a Hyprland ABI update. Do not copy the compiled `.so` between different Hyprland builds unless the ABI matches.
 

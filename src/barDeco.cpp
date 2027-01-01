@@ -85,8 +85,8 @@ static std::pair<double, double> beOSButtonSideSpace(const double barPadding, co
 }
 
 static std::vector<SBeOSButtonSlot> calculateButtonSlots(const double width, const double height, const double barPadding, const double buttonPadding,
-                                                         const bool vertical) {
-    const auto buttonSlotSize = static_cast<double>(beOSButtonSlotSize());
+                                                         const bool vertical, const double scale = 1.0) {
+    const auto buttonSlotSize = static_cast<double>(beOSButtonSlotSize()) * scale;
     std::vector<SBeOSLayoutButton> inputs;
     inputs.reserve(g_pGlobalState->buttons.size());
     for (const auto& button : g_pGlobalState->buttons)
@@ -512,7 +512,7 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
 
     const bool VERTICAL = isVerticalTab();
     const auto buttonSlotSize = beOSButtonSlotSize();
-    const auto slots = calculateButtonSlots(barBox->width, barBox->height, BARPADDING * scale, BARBUTTONPADDING * scale, VERTICAL);
+    const auto slots = calculateButtonSlots(barBox->width, barBox->height, BARPADDING * scale, BARBUTTONPADDING * scale, VERTICAL, scale);
 
     for (const auto& slot : slots) {
         auto&      button           = g_pGlobalState->buttons[slot.index];

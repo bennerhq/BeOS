@@ -30,7 +30,10 @@ inline std::vector<SBeOSLayoutSlot> calculateBeOSButtonLayout(const double width
         if (!buttons[i].enabled)
             continue;
 
-        const bool left = vertical || buttons[i].left;
+        // On vertical tabs, "left" means the near/top end and "right"
+        // means the far/bottom end. Horizontal tabs use the same flag for
+        // the physical left/right sides.
+        const bool left = buttons[i].left;
         const auto x = vertical ? (width - slotSize) / 2.0 : (left ? leftOffset : width - slotSize - rightOffset);
         const auto y = vertical ? (left ? leftOffset : height - buttonPadding - slotSize - rightOffset) : (height - slotSize) / 2.0;
         slots.emplace_back(i, x, y, slotSize + buttonPadding, slotSize);

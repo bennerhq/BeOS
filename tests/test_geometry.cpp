@@ -24,14 +24,14 @@ static void testHorizontalButtonLayout() {
 }
 
 static void testVerticalButtonLayout() {
-    const std::vector<SBeOSLayoutButton> buttons = {{true, false}, {true, true}, {true, true}};
+    const std::vector<SBeOSLayoutButton> buttons = {{true, true}, {true, false}, {true, true}};
     const auto slots = calculateBeOSButtonLayout(20, 100, 5, 3, 10, true, buttons);
 
     assert(slots.size() == 3);
     assertNear(slots[0].x, 5);
     assertNear(slots[0].y, 5);
-    assertNear(slots[1].y, 18);
-    assertNear(slots[2].y, 31);
+    assertNear(slots[1].y, 82);
+    assertNear(slots[2].y, 18);
     assertNear(slots[0].width, 13);
     assertNear(slots[0].height, 10);
 }
@@ -53,17 +53,17 @@ static void testTitleOrientation() {
     }
 }
 
-static void testMarginShorthand() {
+static void testTitleShorthand() {
     const std::array<int, 4> values = {1, 2, 3, 4};
-    assert(expandBeOSMarginShorthand(values, 1) == (std::array<int, 4>{1, 1, 1, 1}));
-    assert(expandBeOSMarginShorthand(values, 2) == (std::array<int, 4>{1, 2, 1, 2}));
-    assert(expandBeOSMarginShorthand(values, 3) == (std::array<int, 4>{1, 2, 3, 2}));
-    assert(expandBeOSMarginShorthand(values, 4) == values);
+    assert(expandBeOSTitleShorthand(values, 1) == (std::array<int, 4>{1, 1, 1, 1}));
+    assert(expandBeOSTitleShorthand(values, 2) == (std::array<int, 4>{1, 2, 1, 2}));
+    assert(expandBeOSTitleShorthand(values, 3) == (std::array<int, 4>{1, 2, 3, 2}));
+    assert(expandBeOSTitleShorthand(values, 4) == values);
 }
 
 int main() {
     testHorizontalButtonLayout();
     testVerticalButtonLayout();
     testTitleOrientation();
-    testMarginShorthand();
+    testTitleShorthand();
 }

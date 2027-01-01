@@ -1,8 +1,16 @@
--- User-local BeOS title-tab preferences.
--- Copy this file to ~/.config/hypr/beos-titlebars.lua.
+-- BeOS title-tab configuration.
+--
+-- Installation:
+--   1. Copy this file to ~/.config/hypr/beos-titlebars.lua.
+--   2. Load it from the Hyprland configuration after the BeOS plugin loads.
+--   3. Reload Hyprland after changing this file.
+--
+-- This file changes only the BeOS title tab. General Hyprbars settings such
+-- as bar height, font, colors, and padding belong in the Hyprland plugin
+-- configuration (for example, config/hyprland.lua.snippet in this repository).
 
 hl.plugin.hyprbars.configure({
-  -- Position numbers run clockwise around the window frame:
+  -- Title-tab position. Values run clockwise around the window frame:
   --
   --      0         1
   --    + ----------- +
@@ -13,26 +21,54 @@ hl.plugin.hyprbars.configure({
   --  6 |             | 3
   --    + ----------- +
   --      5         4
+  -- 0 = top-left (the default)
+  -- 1 = top-right
+  -- 2 = right-top
+  -- 3 = right-bottom
+  -- 4 = bottom-right
+  -- 5 = bottom-left
+  -- 6 = left-bottom
+  -- 7 = left-top
   position = 0,
 
-  -- Place the title tab inside or outside the window frame.
+  -- Where the title tab is placed relative to the window border.
+  -- "outside" reserves space outside the frame; "inside" overlays the
+  -- window frame and does not reserve title-bar space.
   frame_position = "outside",
 
-  -- Show or hide the window title text. The tab and buttons remain visible
-  -- when this is false.
+  -- Whether to draw the window title text. Buttons and the colored title tab
+  -- remain visible when this is false.
   show_text = true,
 
-  -- One number rounds all corners. Four values are ordered clockwise:
-  -- top-left, top-right, bottom-right, bottom-left.
+  -- Geometry values are in pixels. Both rounding and margin accept the same
+  -- shorthand format:
+  --   one value  = use the same value four times
+  --   two values = first, second, first, second
+  --   three values = first, second, third, second
+  --   four values = use all four values as written
+  -- For rounding, the four values mean top-left, top-right, bottom-right,
+  -- bottom-left. For margin, they mean top, right, bottom, left.
   rounding = { 0, 0, 0, 0 },
 
-  -- CSS-style shorthand: one value applies to all sides; two values are
-  -- vertical/horizontal; three are top/horizontal/bottom; four are top,
-  -- right, bottom, left. These add outer spacing around the title tab.
+  -- Margin moves the tab away from the frame; it does not shrink the content.
   margin = { 0, 0, 0, 0 },
 
-  -- Buttons are rendered in this order. Each button supports enabled, icon,
-  -- and alignment = "left" or "right".
+  -- Configure the four built-in buttons. The button names also determine
+  -- their actions; changing a name does not create a custom action:
+  --   close    closes the window
+  --   minimize minimizes the window
+  --   zoom     maximizes the window
+  --   move     cycles the title-tab position around the frame
+  --
+  -- Each button has:
+  --   enabled   true or false; whether the button is shown and clickable
+  --   icon      the text/glyph drawn for the button
+  --   alignment "left" or "right"; which side of a horizontal tab to use.
+  --   On vertical tabs, "left" places buttons at the near/top end and
+  --   "right" places them at the far/bottom end.
+  --
+  -- Buttons are laid out in this order on each side. Vertical tabs place all
+  -- enabled buttons along the tab's length.
   buttons = {
     close = {
       enabled = true,

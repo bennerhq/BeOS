@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 
-inline std::array<int, 4> expandBeOSMarginShorthand(const std::array<int, 4>& values, const size_t count) {
+inline std::array<int, 4> expandBeOSTitleShorthand(const std::array<int, 4>& values, const size_t count) {
     switch (count) {
         case 1: return {values[0], values[0], values[0], values[0]};
         case 2: return {values[0], values[1], values[0], values[1]};
