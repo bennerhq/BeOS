@@ -31,6 +31,11 @@ enum class eBeOSTabPosition : uint8_t {
     LEFT_TOP,
 };
 
+enum class eBeOSFramePosition : uint8_t {
+    OUTSIDE,
+    INSIDE,
+};
+
 struct SHyprButton {
     float                size    = 10;
     std::string          icon    = "";
@@ -52,11 +57,9 @@ struct SGlobalState {
     bool                      showZoomButton  = false;
     bool                      showMoveButton  = true;
     bool                      showTitle      = true;
+    eBeOSFramePosition        framePosition = eBeOSFramePosition::OUTSIDE;
     std::array<int, 4>        titleRounding = {0, 0, 0, 0};
-    int                       titlePaddingTop = 0;
-    int                       titlePaddingRight = 0;
-    int                       titlePaddingBottom = 0;
-    int                       titlePaddingLeft = 0;
+    std::array<int, 4>        titlePadding = {0, 0, 0, 0};
     std::string               buttonAlignment = "split";
     std::string               closeAlignment = "left";
     std::string               minimizeAlignment = "left";
@@ -83,6 +86,28 @@ struct SGlobalState {
 };
 
 inline UP<SGlobalState> g_pGlobalState;
+
+inline std::array<int, 4> orientTitleValues(const std::array<int, 4>& values, const eBeOSTabPosition position, const bool corners) {
+    static constexpr std::array<std::array<size_t, 4>, 8> CORNER_MAP = {
+        std::array<size_t, 4>{0, 1, 2, 3}, std::array<size_t, 4>{1, 0, 3, 2}, std::array<size_t, 4>{3, 0, 1, 2}, std::array<size_t, 4>{2, 1, 0, 3},
+        std::array<size_t, 4>{2, 3, 0, 1}, std::array<size_t, 4>{3, 2, 1, 0}, std::array<size_t, 4>{1, 2, 3, 0}, std::array<size_t, 4>{0, 3, 2, 1},
+    };
+    static constexpr std::array<std::array<size_t, 4>, 8> PADDING_MAP = {
+        std::array<size_t, 4>{0, 1, 2, 3}, std::array<size_t, 4>{0, 3, 2, 1}, std::array<size_t, 4>{3, 0, 1, 2}, std::array<size_t, 4>{1, 0, 3, 2},
+        std::array<size_t, 4>{2, 3, 0, 1}, std::array<size_t, 4>{2, 1, 0, 3}, std::array<size_t, 4>{1, 2, 3, 0}, std::array<size_t, 4>{3, 2, 1, 0},
+    };
+
+    const auto& map = corners ? CORNER_MAP[static_cast<size_t>(position)] : PADDING_MAP[static_cast<size_t>(position)];
+    return {values[map[0]], values[map[1]], values[map[2]], values[map[3]]};
+}
+
+inline std::array<int, 4> orientedTitleRounding(const SGlobalState& state) {
+    return orientTitleValues(state.titleRounding, state.tabPosition, true);
+}
+
+inline std::array<int, 4> orientedTitlePadding(const SGlobalState& state) {
+    return orientTitleValues(state.titlePadding, state.tabPosition, false);
+}
 
 inline void setBeOSTabPosition(SGlobalState& state, const eBeOSTabPosition position) {
     state.tabPosition = position;

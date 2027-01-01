@@ -39,7 +39,6 @@ using namespace Render::GL;
 // upper-left edge. The decoration still reserves the full bar height, but its
 // visible and interactive width is limited here.
 static constexpr double BEOS_TAB_WIDTH = 360.0;
-static constexpr double BEOS_TAB_MIN_WIDTH = 80.0;
 static constexpr double BEOS_TAB_MAX_WIDTH = 480.0;
 
 static bool isBeOSButton(const size_t index) {
@@ -52,6 +51,15 @@ static bool isBeOSButton(const size_t index) {
     if (index == 3)
         return g_pGlobalState->showMoveButton;
     return false;
+}
+
+static float beOSButtonSlotSize() {
+    float slotSize = 0.F;
+    for (size_t i = 0; i < g_pGlobalState->buttons.size(); ++i) {
+        if (isBeOSButton(i))
+            slotSize = std::max(slotSize, g_pGlobalState->buttons[i].size);
+    }
+    return slotSize;
 }
 
 static const std::string& beOSButtonIcon(const size_t index) {
@@ -69,10 +77,11 @@ static bool isVerticalTab() {
 }
 
 static CBox applyTitlePadding(CBox box) {
-    const auto left = static_cast<double>(g_pGlobalState->titlePaddingLeft);
-    const auto right = static_cast<double>(g_pGlobalState->titlePaddingRight);
-    const auto top = static_cast<double>(g_pGlobalState->titlePaddingTop);
-    const auto bottom = static_cast<double>(g_pGlobalState->titlePaddingBottom);
+    const auto padding = orientedTitlePadding(*g_pGlobalState);
+    const auto top = static_cast<double>(padding[0]);
+    const auto right = static_cast<double>(padding[1]);
+    const auto bottom = static_cast<double>(padding[2]);
+    const auto left = static_cast<double>(padding[3]);
 
     box.x += left;
     box.y += top;
@@ -84,11 +93,14 @@ static CBox applyTitlePadding(CBox box) {
 double CHyprBar::verticalTabLength() const {
     const double padding = g_pGlobalState->config.barPadding->value();
     const double buttonPadding = g_pGlobalState->config.barButtonPadding->value();
+    const double buttonSlotSize = beOSButtonSlotSize();
     double length = padding * 2.0 + buttonPadding;
     for (size_t i = 0; i < g_pGlobalState->buttons.size(); ++i) {
         if (isBeOSButton(i))
-            length += g_pGlobalState->buttons[i].size + buttonPadding;
+            length += buttonSlotSize + buttonPadding;
     }
+    if (buttonSlotSize > 0)
+        length += padding + buttonPadding;
     if (g_pGlobalState->showTitle && m_dTitleLength > 0)
         length += m_dTitleLength + buttonPadding;
     return length;
@@ -162,8 +174,8 @@ SDecorationPositioningInfo CHyprBar::getPositioningInfo() {
     else
         info.edges = DECORATION_EDGE_RIGHT;
     info.priority       = PRECEDENCE ? 10005 : 5000;
-    info.reserved       = true;
-    const auto EXTENT = sc<int>(m_hidden || !ENABLED ? 0 : HEIGHT);
+    info.reserved       = g_pGlobalState->framePosition == eBeOSFramePosition::OUTSIDE;
+    const auto EXTENT = sc<int>(m_hidden || !ENABLED || g_pGlobalState->framePosition == eBeOSFramePosition::INSIDE ? 0 : HEIGHT);
     if (g_pGlobalState->tabEdge == eBeOSTabEdge::TOP)
         info.desiredExtents = {{0, EXTENT}, {0, 0}};
     else if (g_pGlobalState->tabEdge == eBeOSTabEdge::BOTTOM)
@@ -391,18 +403,18 @@ bool CHyprBar::doButtonPress(Config::INTEGER barPadding, Config::INTEGER barButt
     const auto BARBUF = VERTICAL ? Vector2D{sc<double>(barHeight), tabBoxGlobal().h} : Vector2D{tabBoxGlobal().w, sc<double>(barHeight)};
     float leftOffset = barPadding;
     float rightOffset = barPadding;
+    const auto buttonSlotSize = beOSButtonSlotSize();
 
     for (size_t i = 0; i < g_pGlobalState->buttons.size(); ++i) {
         if (!isBeOSButton(i))
             continue;
 
-        auto& b = g_pGlobalState->buttons[i];
-        const bool left = VERTICAL ? i == 0 : beOSButtonOnLeft(*g_pGlobalState, i);
-        Vector2D currentPos = VERTICAL ? Vector2D{(BARBUF.x - b.size) / 2.0, left ? leftOffset : BARBUF.y - barButtonPadding - b.size - rightOffset} :
-                                        Vector2D{left ? leftOffset : BARBUF.x - barButtonPadding - b.size - rightOffset, (BARBUF.y - b.size) / 2.0};
+        const bool left = VERTICAL ? true : beOSButtonOnLeft(*g_pGlobalState, i);
+        Vector2D currentPos = VERTICAL ? Vector2D{(BARBUF.x - buttonSlotSize) / 2.0, left ? leftOffset : BARBUF.y - barButtonPadding - buttonSlotSize - rightOffset} :
+                                        Vector2D{left ? leftOffset : BARBUF.x - barButtonPadding - buttonSlotSize - rightOffset, (BARBUF.y - buttonSlotSize) / 2.0};
         currentPos = currentPos.floor();
 
-        if (VECINRECT(COORDS, currentPos.x, currentPos.y, currentPos.x + b.size + barButtonPadding, currentPos.y + b.size)) {
+        if (VECINRECT(COORDS, currentPos.x, currentPos.y, currentPos.x + buttonSlotSize + barButtonPadding, currentPos.y + buttonSlotSize)) {
             if (i == 0)
                 (void)Config::Actions::closeWindow(m_pWindow.lock());
             else if (i == 1)
@@ -430,9 +442,9 @@ bool CHyprBar::doButtonPress(Config::INTEGER barPadding, Config::INTEGER barButt
         }
 
         if (left)
-            leftOffset += barButtonPadding + b.size;
+            leftOffset += barButtonPadding + buttonSlotSize;
         else
-            rightOffset += barButtonPadding + b.size;
+            rightOffset += barButtonPadding + buttonSlotSize;
     }
     return false;
 }
@@ -447,11 +459,11 @@ void CHyprBar::renderBarTitle(const Vector2D& bufferSize, const float scale) {
     const auto BARBUTTONPADDING = g_pGlobalState->config.barButtonPadding->value();
 
     float      buttonSizes = BARBUTTONPADDING;
+    const auto buttonSlotSize = beOSButtonSlotSize();
     for (size_t i = 0; i < g_pGlobalState->buttons.size(); ++i) {
         if (!isBeOSButton(i))
             continue;
-        const auto& b = g_pGlobalState->buttons[i];
-        buttonSizes += b.size + BARBUTTONPADDING;
+        buttonSizes += buttonSlotSize + BARBUTTONPADDING;
     }
 
     const int  scaledSize        = std::round(SIZE * scale);
@@ -481,14 +493,15 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
     float leftOffset = BARPADDING * scale;
     float rightOffset = BARPADDING * scale;
     const bool VERTICAL = isVerticalTab();
+    const auto buttonSlotSize = beOSButtonSlotSize();
 
     for (size_t i = 0; i < g_pGlobalState->buttons.size(); ++i) {
         if (!isBeOSButton(i))
             continue;
         auto&      button           = g_pGlobalState->buttons[i];
-        const auto scaledButtonSize = button.size * scale;
+        const auto scaledButtonSize = buttonSlotSize * scale;
         const auto scaledButtonsPad = BARBUTTONPADDING * scale;
-        const bool left = VERTICAL ? i == 0 : beOSButtonOnLeft(*g_pGlobalState, i);
+        const bool left = VERTICAL ? true : beOSButtonOnLeft(*g_pGlobalState, i);
 
         button.icon = beOSButtonIcon(i);
 
@@ -499,7 +512,7 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
         if (NEEDICON) {
             const auto iconFontScale = i == 3 ? 0.95 : 0.75;
             button.iconTex =
-                g_pHyprRenderer->renderText(button.icon, fgcol, std::round(button.size * iconFontScale * scale), false, g_pGlobalState->config.barTextFont->value(), scaledButtonSize);
+                g_pHyprRenderer->renderText(button.icon, fgcol, std::round(buttonSlotSize * iconFontScale * scale), false, g_pGlobalState->config.barTextFont->value(), scaledButtonSize);
             button.m_fIconScale = scale;
             button.m_iconColor = fgcol;
         }
@@ -508,8 +521,10 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
             continue;
 
         const auto iconX = VERTICAL ? barBox->x + (barBox->width - button.iconTex->m_size.x) / 2.0 :
-                                     barBox->x + (left ? leftOffset + scaledButtonSize / 2.0 : barBox->width - rightOffset - scaledButtonSize / 2.0) - button.iconTex->m_size.x / 2.0;
-        const auto iconY = VERTICAL ? barBox->y + (left ? leftOffset : barBox->height - rightOffset - scaledButtonSize) + (scaledButtonSize - button.iconTex->m_size.y) / 2.0 :
+                                     (left ? barBox->x + leftOffset + (scaledButtonSize - button.iconTex->m_size.x) / 2.0 :
+                                            barBox->x + barBox->width - rightOffset - scaledButtonSize + (scaledButtonSize - button.iconTex->m_size.x) / 2.0);
+        const auto iconY = VERTICAL ? (left ? barBox->y + leftOffset + (scaledButtonSize - button.iconTex->m_size.y) / 2.0 :
+                                             barBox->y + barBox->height - rightOffset - scaledButtonSize + (scaledButtonSize - button.iconTex->m_size.y) / 2.0) :
                                      barBox->y + barBox->height / 2.0 - button.iconTex->m_size.y / 2.0;
         CBox       pos   = {iconX, iconY, button.iconTex->m_size.x, button.iconTex->m_size.y};
         pos.round(); // snap to whole pixels, otherwise the icon is sampled at a half-pixel offset and blurs
@@ -556,7 +571,8 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
     const auto  BARCOLOR          = g_pGlobalState->config.barColor->value();
     const auto  HEIGHT            = g_pGlobalState->config.barHeight->value();
     const auto  PRECEDENCE        = g_pGlobalState->config.barPrecedenceOverBorder->value();
-    const auto  ENABLETITLE       = g_pGlobalState->config.barTitleEnabled->value() && g_pGlobalState->showTitle;
+    const auto  SHOWTEXT          = g_pGlobalState->showTitle;
+    const auto  ENABLETITLE       = g_pGlobalState->config.barTitleEnabled->value() && SHOWTEXT;
     const auto  ENABLEBLUR        = g_pGlobalState->config.barBlur->value();
 
     const bool currentWindowFocus = PWINDOW == Desktop::focusState()->window();
@@ -630,7 +646,7 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
 
     g_pHyprOpenGL->scissor(ctx, titleBarBox);
 
-    if (WINDOW_ROUNDING) {
+    if (WINDOW_ROUNDING && g_pGlobalState->framePosition == eBeOSFramePosition::OUTSIDE) {
         // the +1 is a shit garbage temp fix until renderRect supports an alpha matte
         CBox windowBox = {PWINDOW->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT).x + PWINDOW->presentation().floatingOffset().x - pMonitor->m_position.x + 1,
                           PWINDOW->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT).y + PWINDOW->presentation().floatingOffset().y - pMonitor->m_position.y + 1,
@@ -666,9 +682,10 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
             tabBarBox.x += titleBarBox.w - TAB_WIDTH;
     }
 
+    const auto orientedRounding = orientedTitleRounding(*g_pGlobalState);
     std::array<int, 4> scaledTabRounding;
     for (size_t i = 0; i < scaledTabRounding.size(); ++i)
-        scaledTabRounding[i] = std::min<int>(std::round(g_pGlobalState->titleRounding[i] * pMonitor->m_scale), std::min(tabBarBox.w, tabBarBox.h) / 2.0);
+        scaledTabRounding[i] = std::min<int>(std::round(orientedRounding[i] * pMonitor->m_scale), std::min(tabBarBox.w, tabBarBox.h) / 2.0);
 
     const auto renderTabRect = [&](const CBox& box, const int rounding) {
         if (box.w < 1 || box.h < 1)
@@ -710,7 +727,7 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
     // render title
     const int  SCALEDTEXTSIZE = std::round(g_pGlobalState->config.barTextSize->value() * pMonitor->m_scale);
     const auto TITLE          = trimTitle(m_forcedTitle.value_or(PWINDOW->metadata().title()));
-    if (!VERTICAL && ENABLETITLE &&
+    if (!VERTICAL && SHOWTEXT && ENABLETITLE &&
         (m_szLastTitle != TITLE || m_bWindowSizeChanged || !m_pTextTex || m_pTextTex->m_texID == 0 || m_bTitleColorChanged || m_iLastScaledTextSize != SCALEDTEXTSIZE)) {
         m_szLastTitle = TITLE;
         // Measure against the available window width, not the current tab
@@ -723,23 +740,25 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
     // Measure after rendering. Caching this value avoids a feedback loop:
     // the texture is constrained by the tab width, while the tab width is
     // derived from the texture.
-    if (!VERTICAL && m_pTextTex) {
+    if (!VERTICAL) {
         const double BUTTONPADDING = g_pGlobalState->config.barButtonPadding->value();
         double buttonWidth = BUTTONPADDING;
+        const auto buttonSlotSize = beOSButtonSlotSize();
         for (size_t i = 0; i < g_pGlobalState->buttons.size(); ++i) {
             if (isBeOSButton(i))
-                buttonWidth += g_pGlobalState->buttons[i].size + BUTTONPADDING;
+                buttonWidth += buttonSlotSize + BUTTONPADDING;
         }
 
+        const double titleWidth = SHOWTEXT && ENABLETITLE && m_pTextTex ? m_pTextTex->m_size.x / pMonitor->m_scale : 0.0;
         const double measuredWidth = std::clamp(
-            g_pGlobalState->config.barPadding->value() * 2.0 + m_pTextTex->m_size.x / pMonitor->m_scale + buttonWidth, BEOS_TAB_MIN_WIDTH, BEOS_TAB_MAX_WIDTH);
+            g_pGlobalState->config.barPadding->value() * 2.0 + titleWidth + buttonWidth, 1.0, BEOS_TAB_MAX_WIDTH);
         if (std::abs(measuredWidth - m_dTabWidth) > 0.5) {
             m_dTabWidth = measuredWidth;
             g_pDecorationPositioner->repositionDeco(this);
         }
     }
 
-    if (WINDOW_ROUNDING) {
+    if (WINDOW_ROUNDING && g_pGlobalState->framePosition == eBeOSFramePosition::OUTSIDE) {
         // cleanup stencil
         glClearStencil(0);
         glClear(GL_STENCIL_BUFFER_BIT);
@@ -750,7 +769,7 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
 
     const auto contentHeight = std::min(tabBarBox.h, BARBUF.y);
     CBox textBox = {tabBarBox.x, tabBarBox.y + (tabBarBox.h - contentHeight) / 2.0, TAB_WIDTH, contentHeight};
-    if (!VERTICAL && ENABLETITLE && m_pTextTex) {
+    if (!VERTICAL && SHOWTEXT && ENABLETITLE && m_pTextTex) {
         const auto BARPADDING       = g_pGlobalState->config.barPadding->value();
         const auto BARBUTTONPADDING = g_pGlobalState->config.barButtonPadding->value();
         const auto ALIGN            = g_pGlobalState->config.barTextAlign->value();
@@ -758,10 +777,11 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
         const auto scaledBarPadding  = BARPADDING * pMonitor->m_scale;
         double leftButtonSpace       = scaledBarPadding;
         double rightButtonSpace      = scaledBarPadding;
+        const auto buttonSlotSize = beOSButtonSlotSize();
         for (size_t i = 0; i < g_pGlobalState->buttons.size(); ++i) {
             if (!isBeOSButton(i))
                 continue;
-            const auto buttonSpace = (g_pGlobalState->buttons[i].size + BARBUTTONPADDING) * pMonitor->m_scale;
+            const auto buttonSpace = (buttonSlotSize + BARBUTTONPADDING) * pMonitor->m_scale;
             if (beOSButtonOnLeft(*g_pGlobalState, i))
                 leftButtonSpace += buttonSpace;
             else
@@ -794,7 +814,7 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
         const auto BARPADDING = g_pGlobalState->config.barPadding->value() * pMonitor->m_scale;
         double titleY = tabBarBox.y + BARPADDING;
         if (g_pGlobalState->showCloseButton && !g_pGlobalState->buttons.empty())
-            titleY += (g_pGlobalState->buttons[0].size + g_pGlobalState->config.barButtonPadding->value()) * pMonitor->m_scale;
+            titleY += (beOSButtonSlotSize() + g_pGlobalState->config.barButtonPadding->value()) * pMonitor->m_scale;
 
         const auto titleWidth = static_cast<double>(m_pTextTex->m_size.y);
         const auto titleHeight = static_cast<double>(m_pTextTex->m_size.x);
@@ -866,7 +886,7 @@ Vector2D CHyprBar::cursorRelativeToBar() {
 }
 
 eDecorationLayer CHyprBar::getDecorationLayer() {
-    return g_pGlobalState->tabEdge == eBeOSTabEdge::TOP ? DECORATION_LAYER_UNDER : DECORATION_LAYER_OVER;
+    return g_pGlobalState->framePosition == eBeOSFramePosition::OUTSIDE && g_pGlobalState->tabEdge == eBeOSTabEdge::TOP ? DECORATION_LAYER_UNDER : DECORATION_LAYER_OVER;
 }
 
 uint64_t CHyprBar::getDecorationFlags() {
@@ -909,7 +929,10 @@ CBox CHyprBar::assignedBoxGlobal() {
         box.y = std::ceil(OUTER_Y * SCALE) / SCALE;
         if (g_pGlobalState->tabAtEnd)
             box.y = std::ceil((OUTER_Y + WINDOWSIZE.y + BORDER * 2.0 - TABHEIGHT) * SCALE) / SCALE;
-        box.x = g_pGlobalState->tabEdge == eBeOSTabEdge::LEFT ? OUTER_X - box.w : OUTER_X + OUTER_W;
+        if (g_pGlobalState->framePosition == eBeOSFramePosition::INSIDE)
+            box.x = g_pGlobalState->tabEdge == eBeOSTabEdge::LEFT ? OUTER_X : OUTER_X + OUTER_W - box.w;
+        else
+            box.x = g_pGlobalState->tabEdge == eBeOSTabEdge::LEFT ? OUTER_X - box.w : OUTER_X + OUTER_W;
     } else {
         const auto WINDOWPOS = m_pWindow->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT) + WORKSPACEOFFSET;
         const auto WINDOWSIZE = m_pWindow->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
@@ -918,7 +941,10 @@ CBox CHyprBar::assignedBoxGlobal() {
         const auto OUTER_H = WINDOWSIZE.y + BORDER * 2.0;
         box.x = WINDOWPOS.x - BORDER;
         box.w = WINDOWSIZE.x + BORDER * 2.0;
-        box.y = g_pGlobalState->tabEdge == eBeOSTabEdge::TOP ? OUTER_Y - box.h : OUTER_Y + OUTER_H;
+        if (g_pGlobalState->framePosition == eBeOSFramePosition::INSIDE)
+            box.y = g_pGlobalState->tabEdge == eBeOSTabEdge::TOP ? OUTER_Y : OUTER_Y + OUTER_H - box.h;
+        else
+            box.y = g_pGlobalState->tabEdge == eBeOSTabEdge::TOP ? OUTER_Y - box.h : OUTER_Y + OUTER_H;
     }
 
     return box;
@@ -932,14 +958,16 @@ CBox CHyprBar::tabBoxGlobal() {
         box.h = std::min(box.h, verticalTabLength());
     } else {
         box.w = std::min(box.w, desiredTabWidth());
-        if (g_pGlobalState->tabAtEnd)
-            box.x += assignedBoxGlobal().w - g_pGlobalState->titlePaddingLeft - g_pGlobalState->titlePaddingRight - box.w;
+        if (g_pGlobalState->tabAtEnd) {
+            const auto padding = orientedTitlePadding(*g_pGlobalState);
+            box.x += assignedBoxGlobal().w - padding[3] - padding[1] - box.w;
+        }
     }
     return box;
 }
 
 double CHyprBar::desiredTabWidth() {
-    return std::clamp(m_dTabWidth, BEOS_TAB_MIN_WIDTH, BEOS_TAB_MAX_WIDTH);
+    return std::clamp(m_dTabWidth, 1.0, BEOS_TAB_MAX_WIDTH);
 }
 
 PHLWINDOW CHyprBar::getOwner() {

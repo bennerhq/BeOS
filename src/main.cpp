@@ -215,11 +215,9 @@ static int configureLua(lua_State* L) {
     auto showMove      = g_pGlobalState->showMoveButton;
     auto showTitle     = g_pGlobalState->showTitle;
     auto titleText     = g_pGlobalState->showTitle;
+    auto framePosition = g_pGlobalState->framePosition;
     auto titleRounding = g_pGlobalState->titleRounding;
-    auto titlePaddingTop = g_pGlobalState->titlePaddingTop;
-    auto titlePaddingRight = g_pGlobalState->titlePaddingRight;
-    auto titlePaddingBottom = g_pGlobalState->titlePaddingBottom;
-    auto titlePaddingLeft = g_pGlobalState->titlePaddingLeft;
+    auto titlePadding = g_pGlobalState->titlePadding;
     auto closeIcon     = g_pGlobalState->closeIcon;
     auto minimizeIcon  = g_pGlobalState->minimizeIcon;
     auto zoomIcon      = g_pGlobalState->zoomIcon;
@@ -386,6 +384,24 @@ static int configureLua(lua_State* L) {
     }
     lua_pop(L, 1);
 
+    lua_getfield(L, 1, "frame_position");
+    if (!lua_isnil(L, -1)) {
+        if (!lua_isstring(L, -1)) {
+            lua_pop(L, 1);
+            return Config::Lua::Bindings::Internal::configError(L, "configure: frame_position must be inside or outside");
+        }
+        const auto position = std::string{lua_tostring(L, -1)};
+        if (position == "inside")
+            framePosition = eBeOSFramePosition::INSIDE;
+        else if (position == "outside")
+            framePosition = eBeOSFramePosition::OUTSIDE;
+        else {
+            lua_pop(L, 1);
+            return Config::Lua::Bindings::Internal::configError(L, "configure: frame_position must be inside or outside");
+        }
+    }
+    lua_pop(L, 1);
+
     const auto configIndex = 1;
     lua_getfield(L, configIndex, "rounding");
     if (!lua_isnil(L, -1)) {
@@ -416,19 +432,25 @@ static int configureLua(lua_State* L) {
 
     lua_getfield(L, configIndex, "padding");
     if (!lua_isnil(L, -1)) {
-        if (!lua_istable(L, -1) || lua_rawlen(L, -1) != 4) {
+        if (lua_isinteger(L, -1)) {
+            const auto padding = lua_tointeger(L, -1);
+            if (padding < 0) {
+                lua_pop(L, 1);
+                return Config::Lua::Bindings::Internal::configError(L, "configure: padding must be non-negative");
+            }
+            titlePadding.fill(padding);
+        } else if (!lua_istable(L, -1) || lua_rawlen(L, -1) != 4) {
             lua_pop(L, 1);
-            return Config::Lua::Bindings::Internal::configError(L, "configure: padding must be a table of four integers");
+            return Config::Lua::Bindings::Internal::configError(L, "configure: padding must be an integer or a table of four integers");
         }
         const auto paddingIndex = lua_absindex(L, -1);
-        int* const paddingValues[] = {&titlePaddingTop, &titlePaddingRight, &titlePaddingBottom, &titlePaddingLeft};
         for (int i = 0; i < 4; ++i) {
             lua_rawgeti(L, paddingIndex, i + 1);
             if (!lua_isinteger(L, -1) || lua_tointeger(L, -1) < 0) {
                 lua_pop(L, 2);
                 return Config::Lua::Bindings::Internal::configError(L, "configure: padding values must be non-negative integers");
             }
-            *paddingValues[i] = lua_tointeger(L, -1);
+            titlePadding[i] = lua_tointeger(L, -1);
             lua_pop(L, 1);
         }
     }
@@ -479,11 +501,9 @@ static int configureLua(lua_State* L) {
     g_pGlobalState->showMoveButton  = showMove;
     showTitle = titleText;
     g_pGlobalState->showTitle       = showTitle;
+    g_pGlobalState->framePosition = framePosition;
     g_pGlobalState->titleRounding = titleRounding;
-    g_pGlobalState->titlePaddingTop = titlePaddingTop;
-    g_pGlobalState->titlePaddingRight = titlePaddingRight;
-    g_pGlobalState->titlePaddingBottom = titlePaddingBottom;
-    g_pGlobalState->titlePaddingLeft = titlePaddingLeft;
+    g_pGlobalState->titlePadding = titlePadding;
     g_pGlobalState->buttonAlignment   = std::move(buttonAlignment);
     g_pGlobalState->closeAlignment = std::move(closeAlignment);
     g_pGlobalState->minimizeAlignment = std::move(minimizeAlignment);

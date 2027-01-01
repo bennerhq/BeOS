@@ -14,10 +14,24 @@ hl.plugin.hyprbars.configure({
   --    + ----------- +
   --      5         4
   position = 0,
+
+  -- Place the title tab inside or outside the window frame.
+  frame_position = "outside",
+
+  -- Show or hide the window title text. The tab and buttons remain visible
+  -- when this is false.
   show_text = true,
+
+  -- One number rounds all corners. Four values are ordered clockwise:
+  -- top-left, top-right, bottom-right, bottom-left.
   rounding = { 0, 0, 0, 0 },
+
+  -- One value applies to all sides. Four values are ordered: top, right,
+  -- bottom, left. These add outer spacing around the title tab.
   padding = { 0, 0, 0, 0 },
 
+  -- Buttons are rendered in this order. Each button supports enabled, icon,
+  -- and alignment = "left" or "right".
   buttons = {
     close = {
       enabled = true,
