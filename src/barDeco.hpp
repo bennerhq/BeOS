@@ -21,6 +21,11 @@ namespace Event {
     struct SCallbackInfo;
 }
 
+struct SBeOSButtonSlot {
+    size_t index;
+    CBox   box;
+};
+
 class CHyprBar : public IHyprWindowDecoration {
   public:
     CHyprBar(PHLWINDOW);
@@ -37,6 +42,7 @@ class CHyprBar : public IHyprWindowDecoration {
     virtual void                       updateWindow(PHLWINDOW);
 
     virtual void                       damageEntire();
+    virtual void                       onWindowFocus() override;
 
     virtual eDecorationLayer           getDecorationLayer();
 
@@ -61,28 +67,28 @@ class CHyprBar : public IHyprWindowDecoration {
     PHLWINDOWREF               m_pWindow;
 
     CBox                       m_bAssignedBox;
+    CBox                       m_bLastRenderedBox;
 
     SP<Render::ITexture>       m_pTextTex;
 
     bool                       m_bWindowSizeChanged = false;
+    bool                       m_bWindowHasFocus    = false;
     bool                       m_hidden             = false;
     bool                       m_bTitleColorChanged = false;
     bool                       m_bBarHovered        = false;
     bool                       m_bLastEnabledState  = false;
-    bool                       m_bWindowHasFocus    = false;
     std::optional<CHyprColor>  m_bForcedBarColor;
     std::optional<CHyprColor>  m_bForcedTitleColor;
     std::optional<std::string> m_forcedTitle;
 
     Time::steady_tp            m_lastMouseDown = Time::steadyNow();
 
-    PHLANIMVAR<CHyprColor>     m_cRealBarColor;
-
     Vector2D                   cursorRelativeToBar();
 
     void                       renderPass(Render::CRenderContext& ctx, PHLMONITOR, float const& a);
     void                       renderBarTitle(const Vector2D& bufferSize, const float scale);
-    void renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, const float scale, const float a);
+    void                       renderBarTitleText(Render::CRenderContext& ctx, const CBox& tabBarBox, const CBox& textBox, double tabWidth, float scale, bool vertical, float a);
+    void                       renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, const float scale, const float a);
 
     bool inputIsValid();
     void onMouseButton(Event::SCallbackInfo& info, IPointer::SButtonEvent e);
@@ -94,7 +100,8 @@ class CHyprBar : public IHyprWindowDecoration {
     void handleDownEvent(Event::SCallbackInfo& info, std::optional<ITouch::SDownEvent> touchEvent);
     void handleUpEvent(Event::SCallbackInfo& info);
     void handleMovement();
-    bool doButtonPress(Config::INTEGER barPadding, Config::INTEGER barButtonPadding, Config::INTEGER barHeight, Vector2D COORDS);
+    bool doButtonPress(Config::INTEGER barPadding, Config::INTEGER barButtonPadding, Vector2D COORDS);
+    bool activateButton(size_t index);
 
     CBox assignedBoxGlobal();
     CBox tabBoxGlobal();
@@ -121,6 +128,7 @@ class CHyprBar : public IHyprWindowDecoration {
 
     // for dynamic updates
     int    m_iLastHeight = 0;
+
 
     friend class CBarPassElement;
 };

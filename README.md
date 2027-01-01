@@ -59,10 +59,10 @@ Set `frame_position = "inside"` or `"outside"` to choose where the title tab is 
 
 ```lua
 rounding = { 6, 6, 0, 0 },
-padding = { 4, 8, 4, 8 },
+margin = { 4, 8, 4, 8 },
 ```
 
-The rounding values are ordered top-left, top-right, bottom-right, bottom-left. A single padding value applies to all sides; four padding values are ordered top, right, bottom, left and set outer spacing around the tab in pixels.
+The rounding values are ordered top-left, top-right, bottom-right, bottom-left. `margin` follows CSS shorthand: one value applies to all sides; two values mean vertical/horizontal; three mean top/horizontal/bottom; four are ordered top/right/bottom/left.
 
 The plugin must be rebuilt after a Hyprland ABI update. Do not copy the compiled `.so` between different Hyprland builds unless the ABI matches.
 

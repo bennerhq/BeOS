@@ -31,19 +31,18 @@ APICALL EXPORT std::string PLUGIN_API_VERSION() {
 }
 
 static void onNewWindow(PHLWINDOW window) {
-    if (true) {
-        if (std::ranges::any_of(window->presentation().decorations(), [](const auto& d) { return d->getDisplayName() == "Hyprbar"; }))
-            return;
+    if (std::ranges::any_of(window->presentation().decorations(), [](const auto& d) { return d->getDisplayName() == "Hyprbar"; }))
+        return;
 
-        auto bar = Hyprutils::Memory::makeShared<CHyprBar>(window);
-        g_pGlobalState->bars.emplace_back(bar);
-        bar->m_self = bar;
-        HyprlandAPI::addWindowDecoration(PHANDLE, window, std::move(bar));
-    }
+    auto bar = Hyprutils::Memory::makeShared<CHyprBar>(window);
+    g_pGlobalState->bars.emplace_back(bar);
+    bar->m_self = bar;
+    HyprlandAPI::addWindowDecoration(PHANDLE, window, std::move(bar));
 }
 
 static void onPreConfigReload() {
-    g_pGlobalState->buttons.clear();
+    g_pGlobalState->buttons = defaultBeOSButtons();
+    g_pGlobalState->legacyButtonCount = 0;
 }
 
 static void onConfigReloaded() {
@@ -74,32 +73,14 @@ static void onWindowTitle(PHLWINDOW window) {
 
 int newLuaButton(lua_State* L) {
     if (!lua_istable(L, 1))
-        return Config::Lua::Bindings::Internal::configError(L, "add_button: expected a table { bg_color, fg_color, size, icon, action }");
+        return Config::Lua::Bindings::Internal::configError(L, "add_button: expected a table { size, icon }");
 
-    SHyprButton button;
-
-    {
-        Hyprutils::Utils::CScopeGuard x([L] { lua_pop(L, 1); });
-
-        lua_getfield(L, 1, "bg_color");
-
-        Config::Lua::CLuaConfigColor parser(0);
-        auto                         err = parser.parse(L);
-        if (err.errorCode != Config::Lua::PARSE_ERROR_OK)
-            return Config::Lua::Bindings::Internal::configError(L, "add_button: failed to parse bg_color");
-
-    }
-
-    {
-        Hyprutils::Utils::CScopeGuard x([L] { lua_pop(L, 1); });
-
-        lua_getfield(L, 1, "fg_color");
-
-        Config::Lua::CLuaConfigColor parser(0);
-        auto                         err = parser.parse(L);
-        if (err.errorCode != Config::Lua::PARSE_ERROR_OK)
-            return Config::Lua::Bindings::Internal::configError(L, "add_button: failed to parse fg_color");
-
+    // The legacy API defines the button list by call order. Clear the BeOS
+    // defaults when the first legacy button is added so those defaults do not
+    // get mixed into an explicitly configured list.
+    if (g_pGlobalState->legacyButtonCount == 0) {
+        for (auto& button : g_pGlobalState->buttons)
+            button.enabled = false;
     }
 
     {
@@ -110,7 +91,10 @@ int newLuaButton(lua_State* L) {
         if (!lua_isnumber(L, -1))
             return Config::Lua::Bindings::Internal::configError(L, "add_button: size must be an integer");
 
-        button.size = lua_tointeger(L, -1);
+        const auto size = lua_tointeger(L, -1);
+        if (g_pGlobalState->legacyButtonCount >= g_pGlobalState->buttons.size())
+            return Config::Lua::Bindings::Internal::configError(L, "add_button: supports at most four buttons");
+        g_pGlobalState->buttons[g_pGlobalState->legacyButtonCount].size = size;
     }
 
     {
@@ -121,20 +105,11 @@ int newLuaButton(lua_State* L) {
         if (!lua_isstring(L, -1))
             return Config::Lua::Bindings::Internal::configError(L, "add_button: icon must be a string");
 
-        button.icon = lua_tostring(L, -1);
+        g_pGlobalState->buttons[g_pGlobalState->legacyButtonCount].icon = lua_tostring(L, -1);
     }
 
-    {
-        Hyprutils::Utils::CScopeGuard x([L] { lua_pop(L, 1); });
-
-        lua_getfield(L, 1, "action");
-
-        if (!lua_isstring(L, -1))
-            return Config::Lua::Bindings::Internal::configError(L, "add_button: action must be a string");
-
-    }
-
-    g_pGlobalState->buttons.push_back(std::move(button));
+    g_pGlobalState->buttons[g_pGlobalState->legacyButtonCount].enabled = true;
+    ++g_pGlobalState->legacyButtonCount;
 
     for (auto& b : g_pGlobalState->bars) {
         b->m_bButtonsDirty = true;
@@ -156,7 +131,7 @@ int setLuaTitle(lua_State* L) {
     return 0;
 }
 
-static bool readLuaButtonConfig(lua_State* L, const int buttonsIndex, const char* name, bool& enabled, std::string& icon, std::string& alignment) {
+static bool readLuaButtonConfig(lua_State* L, const int buttonsIndex, const char* name, SBeOSButton& button) {
     lua_getfield(L, buttonsIndex, name);
     if (lua_isnil(L, -1)) {
         lua_pop(L, 1);
@@ -174,7 +149,7 @@ static bool readLuaButtonConfig(lua_State* L, const int buttonsIndex, const char
             lua_pop(L, 2);
             return false;
         }
-        enabled = lua_toboolean(L, -1);
+        button.enabled = lua_toboolean(L, -1);
     }
     lua_pop(L, 1);
 
@@ -184,7 +159,7 @@ static bool readLuaButtonConfig(lua_State* L, const int buttonsIndex, const char
             lua_pop(L, 2);
             return false;
         }
-        icon = lua_tostring(L, -1);
+        button.icon = lua_tostring(L, -1);
     }
     lua_pop(L, 1);
 
@@ -194,13 +169,59 @@ static bool readLuaButtonConfig(lua_State* L, const int buttonsIndex, const char
             lua_pop(L, 2);
             return false;
         }
-        alignment = lua_tostring(L, -1);
-        if (alignment != "left" && alignment != "right") {
+        const auto alignmentValue = std::string{lua_tostring(L, -1)};
+        if (alignmentValue != "left" && alignmentValue != "right") {
             lua_pop(L, 2);
             return false;
         }
+        button.alignment = alignmentValue == "left" ? eBeOSButtonAlignment::LEFT : eBeOSButtonAlignment::RIGHT;
     }
     lua_pop(L, 2);
+    return true;
+}
+
+static bool readLuaIntegerArray4(lua_State* L, const int configIndex, const char* name, std::array<int, 4>& values, std::string& error,
+                                 const bool allowShorthand) {
+    lua_getfield(L, configIndex, name);
+    if (lua_isnil(L, -1)) {
+        lua_pop(L, 1);
+        return true;
+    }
+
+    if (lua_isinteger(L, -1)) {
+        const auto value = lua_tointeger(L, -1);
+        if (value < 0)
+            error = std::string{name} + " must be non-negative";
+        else
+            values.fill(value);
+        lua_pop(L, 1);
+        return error.empty();
+    }
+
+    const auto count = lua_rawlen(L, -1);
+    if (!lua_istable(L, -1) || count < 1 || count > 4 || (!allowShorthand && count != 4)) {
+        error = std::string{name} + (allowShorthand ? " must be an integer or a table of one to four integers" :
+                                                          " must be an integer or a table of four integers");
+        lua_pop(L, 1);
+        return false;
+    }
+
+    const auto valuesIndex = lua_absindex(L, -1);
+    std::array<int, 4> shorthandValues{};
+    for (size_t i = 0; i < count; ++i) {
+        lua_rawgeti(L, valuesIndex, i + 1);
+        if (!lua_isinteger(L, -1) || lua_tointeger(L, -1) < 0) {
+            error = std::string{name} + " values must be non-negative integers";
+            lua_pop(L, 2);
+            return false;
+        }
+        shorthandValues[i] = lua_tointeger(L, -1);
+        lua_pop(L, 1);
+    }
+
+    values = expandBeOSMarginShorthand(shorthandValues, count);
+
+    lua_pop(L, 1);
     return true;
 }
 
@@ -209,23 +230,11 @@ static int configureLua(lua_State* L) {
         return Config::Lua::Bindings::Internal::configError(L, "configure: expected a table");
 
     auto tabPosition   = g_pGlobalState->tabPosition;
-    auto showClose     = g_pGlobalState->showCloseButton;
-    auto showMinimize  = g_pGlobalState->showMinimizeButton;
-    auto showZoom      = g_pGlobalState->showZoomButton;
-    auto showMove      = g_pGlobalState->showMoveButton;
     auto showTitle     = g_pGlobalState->showTitle;
-    auto titleText     = g_pGlobalState->showTitle;
     auto framePosition = g_pGlobalState->framePosition;
     auto titleRounding = g_pGlobalState->titleRounding;
-    auto titlePadding = g_pGlobalState->titlePadding;
-    auto closeIcon     = g_pGlobalState->closeIcon;
-    auto minimizeIcon  = g_pGlobalState->minimizeIcon;
-    auto zoomIcon      = g_pGlobalState->zoomIcon;
-    auto moveIcon      = g_pGlobalState->moveIcon;
-    auto closeAlignment = g_pGlobalState->closeAlignment;
-    auto minimizeAlignment = g_pGlobalState->minimizeAlignment;
-    auto zoomAlignment = g_pGlobalState->zoomAlignment;
-    auto moveAlignment = g_pGlobalState->moveAlignment;
+    auto titleMargin = g_pGlobalState->titleMargin;
+    auto buttons       = g_pGlobalState->buttons;
 
     lua_getfield(L, 1, "position");
     if (!lua_isnil(L, -1)) {
@@ -250,7 +259,7 @@ static int configureLua(lua_State* L) {
             lua_pop(L, 1);
             return Config::Lua::Bindings::Internal::configError(L, "configure: show_text must be boolean");
         }
-        titleText = lua_toboolean(L, -1);
+        showTitle = lua_toboolean(L, -1);
     }
     lua_pop(L, 1);
 
@@ -272,60 +281,12 @@ static int configureLua(lua_State* L) {
     }
     lua_pop(L, 1);
 
-    const auto configIndex = 1;
-    lua_getfield(L, configIndex, "rounding");
-    if (!lua_isnil(L, -1)) {
-        if (lua_isinteger(L, -1)) {
-            const auto radius = lua_tointeger(L, -1);
-            if (radius < 0) {
-                lua_pop(L, 1);
-                    return Config::Lua::Bindings::Internal::configError(L, "configure: rounding must be non-negative");
-            }
-            titleRounding.fill(radius);
-        } else if (lua_istable(L, -1) && lua_rawlen(L, -1) == 4) {
-            const auto roundingIndex = lua_absindex(L, -1);
-            for (int i = 0; i < 4; ++i) {
-                lua_rawgeti(L, roundingIndex, i + 1);
-                if (!lua_isinteger(L, -1) || lua_tointeger(L, -1) < 0) {
-                    lua_pop(L, 2);
-                        return Config::Lua::Bindings::Internal::configError(L, "configure: rounding values must be non-negative integers");
-                }
-                titleRounding[i] = lua_tointeger(L, -1);
-                lua_pop(L, 1);
-            }
-        } else {
-            lua_pop(L, 1);
-            return Config::Lua::Bindings::Internal::configError(L, "configure: rounding must be an integer or a table of four integers");
-        }
-    }
-    lua_pop(L, 1);
-
-    lua_getfield(L, configIndex, "padding");
-    if (!lua_isnil(L, -1)) {
-        if (lua_isinteger(L, -1)) {
-            const auto padding = lua_tointeger(L, -1);
-            if (padding < 0) {
-                lua_pop(L, 1);
-                return Config::Lua::Bindings::Internal::configError(L, "configure: padding must be non-negative");
-            }
-            titlePadding.fill(padding);
-        } else if (lua_istable(L, -1) && lua_rawlen(L, -1) == 4) {
-            const auto paddingIndex = lua_absindex(L, -1);
-            for (int i = 0; i < 4; ++i) {
-                lua_rawgeti(L, paddingIndex, i + 1);
-                if (!lua_isinteger(L, -1) || lua_tointeger(L, -1) < 0) {
-                    lua_pop(L, 2);
-                    return Config::Lua::Bindings::Internal::configError(L, "configure: padding values must be non-negative integers");
-                }
-                titlePadding[i] = lua_tointeger(L, -1);
-                lua_pop(L, 1);
-            }
-        } else {
-            lua_pop(L, 1);
-            return Config::Lua::Bindings::Internal::configError(L, "configure: padding must be an integer or a table of four integers");
-        }
-    }
-    lua_pop(L, 1);
+    std::string valueError;
+    if (!readLuaIntegerArray4(L, 1, "rounding", titleRounding, valueError, false))
+        return Config::Lua::Bindings::Internal::configError(L, "configure: " + valueError);
+    valueError.clear();
+    if (!readLuaIntegerArray4(L, 1, "margin", titleMargin, valueError, true))
+        return Config::Lua::Bindings::Internal::configError(L, "configure: " + valueError);
 
     lua_getfield(L, 1, "buttons");
     if (!lua_isnil(L, -1)) {
@@ -334,10 +295,8 @@ static int configureLua(lua_State* L) {
             return Config::Lua::Bindings::Internal::configError(L, "configure: buttons must be a table");
         }
         const auto buttonsIndex = lua_absindex(L, -1);
-        if (!readLuaButtonConfig(L, buttonsIndex, "close", showClose, closeIcon, closeAlignment) ||
-            !readLuaButtonConfig(L, buttonsIndex, "minimize", showMinimize, minimizeIcon, minimizeAlignment) ||
-            !readLuaButtonConfig(L, buttonsIndex, "zoom", showZoom, zoomIcon, zoomAlignment) ||
-            !readLuaButtonConfig(L, buttonsIndex, "move", showMove, moveIcon, moveAlignment)) {
+        if (!readLuaButtonConfig(L, buttonsIndex, "close", buttons[0]) || !readLuaButtonConfig(L, buttonsIndex, "minimize", buttons[1]) ||
+            !readLuaButtonConfig(L, buttonsIndex, "zoom", buttons[2]) || !readLuaButtonConfig(L, buttonsIndex, "move", buttons[3])) {
             lua_pop(L, 1);
             return Config::Lua::Bindings::Internal::configError(L, "configure: each button needs boolean enabled and string icon values");
         }
@@ -345,23 +304,11 @@ static int configureLua(lua_State* L) {
     lua_pop(L, 1);
 
     setBeOSTabPosition(*g_pGlobalState, tabPosition);
-    g_pGlobalState->showCloseButton = showClose;
-    g_pGlobalState->showMinimizeButton = showMinimize;
-    g_pGlobalState->showZoomButton  = showZoom;
-    g_pGlobalState->showMoveButton  = showMove;
-    showTitle = titleText;
+    g_pGlobalState->buttons = std::move(buttons);
     g_pGlobalState->showTitle       = showTitle;
     g_pGlobalState->framePosition = framePosition;
     g_pGlobalState->titleRounding = titleRounding;
-    g_pGlobalState->titlePadding = titlePadding;
-    g_pGlobalState->closeAlignment = std::move(closeAlignment);
-    g_pGlobalState->minimizeAlignment = std::move(minimizeAlignment);
-    g_pGlobalState->zoomAlignment = std::move(zoomAlignment);
-    g_pGlobalState->moveAlignment = std::move(moveAlignment);
-    g_pGlobalState->closeIcon       = std::move(closeIcon);
-    g_pGlobalState->minimizeIcon    = std::move(minimizeIcon);
-    g_pGlobalState->zoomIcon        = std::move(zoomIcon);
-    g_pGlobalState->moveIcon        = std::move(moveIcon);
+    g_pGlobalState->titleMargin = titleMargin;
 
     for (auto& weakBar : g_pGlobalState->bars) {
         if (const auto bar = weakBar.lock()) {

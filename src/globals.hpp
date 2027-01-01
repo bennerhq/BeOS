@@ -10,6 +10,7 @@
 
 #include <optional>
 #include <array>
+#include "titleGeometry.hpp"
 
 inline HANDLE PHANDLE = nullptr;
 
@@ -36,38 +37,51 @@ enum class eBeOSFramePosition : uint8_t {
     INSIDE,
 };
 
-struct SHyprButton {
-    float                size    = 10;
-    std::string          icon    = "";
+enum class eBeOSButtonAlignment : uint8_t {
+    LEFT,
+    RIGHT,
+};
+
+enum class eBeOSButtonAction : uint8_t {
+    CLOSE,
+    MINIMIZE,
+    MAXIMIZE,
+    CYCLE_POSITION,
+};
+
+struct SBeOSButton {
+    bool                 enabled = false;
+    float                size = 10;
+    std::string          icon;
+    eBeOSButtonAlignment alignment = eBeOSButtonAlignment::LEFT;
+    eBeOSButtonAction    action = eBeOSButtonAction::CLOSE;
     SP<Render::ITexture> iconTex;
     std::optional<float> m_fIconScale;
     std::optional<CHyprColor> m_iconColor;
 };
 
+inline std::array<SBeOSButton, 4> defaultBeOSButtons() {
+    return {{
+        {.enabled = true, .size = 10, .icon = "□", .alignment = eBeOSButtonAlignment::LEFT, .action = eBeOSButtonAction::CLOSE},
+        {.enabled = false, .size = 10, .icon = "−", .alignment = eBeOSButtonAlignment::LEFT, .action = eBeOSButtonAction::MINIMIZE},
+        {.enabled = false, .size = 10, .icon = "⛶", .alignment = eBeOSButtonAlignment::LEFT, .action = eBeOSButtonAction::MAXIMIZE},
+        {.enabled = true, .size = 10, .icon = "✣", .alignment = eBeOSButtonAlignment::RIGHT, .action = eBeOSButtonAction::CYCLE_POSITION},
+    }};
+}
+
 class CHyprBar;
 
 struct SGlobalState {
-    std::vector<SHyprButton>  buttons;
+    std::array<SBeOSButton, 4> buttons = defaultBeOSButtons();
+    uint8_t                   legacyButtonCount = 0;
     std::vector<WP<CHyprBar>> bars;
     eBeOSTabEdge              tabEdge = eBeOSTabEdge::TOP;
     eBeOSTabPosition          tabPosition = eBeOSTabPosition::TOP_LEFT;
     bool                      tabAtEnd = false;
-    bool                      showCloseButton = true;
-    bool                      showMinimizeButton = false;
-    bool                      showZoomButton  = false;
-    bool                      showMoveButton  = true;
     bool                      showTitle      = true;
     eBeOSFramePosition        framePosition = eBeOSFramePosition::OUTSIDE;
     std::array<int, 4>        titleRounding = {0, 0, 0, 0};
-    std::array<int, 4>        titlePadding = {0, 0, 0, 0};
-    std::string               closeAlignment = "left";
-    std::string               minimizeAlignment = "left";
-    std::string               zoomAlignment = "left";
-    std::string               moveAlignment = "right";
-    std::string               closeIcon       = "□";
-    std::string               minimizeIcon    = "−";
-    std::string               zoomIcon        = "⛶";
-    std::string               moveIcon        = "✣";
+    std::array<int, 4>        titleMargin = {0, 0, 0, 0};
     uint32_t                  nobarRuleIdx      = 0;
     uint32_t                  barColorRuleIdx   = 0;
     uint32_t                  titleColorRuleIdx = 0;
@@ -87,25 +101,15 @@ struct SGlobalState {
 inline UP<SGlobalState> g_pGlobalState;
 
 inline std::array<int, 4> orientTitleValues(const std::array<int, 4>& values, const eBeOSTabPosition position, const bool corners) {
-    static constexpr std::array<std::array<size_t, 4>, 8> CORNER_MAP = {
-        std::array<size_t, 4>{0, 1, 2, 3}, std::array<size_t, 4>{1, 0, 3, 2}, std::array<size_t, 4>{3, 0, 1, 2}, std::array<size_t, 4>{2, 1, 0, 3},
-        std::array<size_t, 4>{2, 3, 0, 1}, std::array<size_t, 4>{3, 2, 1, 0}, std::array<size_t, 4>{1, 2, 3, 0}, std::array<size_t, 4>{0, 3, 2, 1},
-    };
-    static constexpr std::array<std::array<size_t, 4>, 8> PADDING_MAP = {
-        std::array<size_t, 4>{0, 1, 2, 3}, std::array<size_t, 4>{0, 3, 2, 1}, std::array<size_t, 4>{3, 0, 1, 2}, std::array<size_t, 4>{1, 0, 3, 2},
-        std::array<size_t, 4>{2, 3, 0, 1}, std::array<size_t, 4>{2, 1, 0, 3}, std::array<size_t, 4>{1, 2, 3, 0}, std::array<size_t, 4>{3, 2, 1, 0},
-    };
-
-    const auto& map = corners ? CORNER_MAP[static_cast<size_t>(position)] : PADDING_MAP[static_cast<size_t>(position)];
-    return {values[map[0]], values[map[1]], values[map[2]], values[map[3]]};
+    return orientBeOSTitleValues(values, static_cast<uint8_t>(position), corners);
 }
 
 inline std::array<int, 4> orientedTitleRounding(const SGlobalState& state) {
     return orientTitleValues(state.titleRounding, state.tabPosition, true);
 }
 
-inline std::array<int, 4> orientedTitlePadding(const SGlobalState& state) {
-    return orientTitleValues(state.titlePadding, state.tabPosition, false);
+inline std::array<int, 4> orientedTitleMargin(const SGlobalState& state) {
+    return orientTitleValues(state.titleMargin, state.tabPosition, false);
 }
 
 inline void setBeOSTabPosition(SGlobalState& state, const eBeOSTabPosition position) {
@@ -123,6 +127,5 @@ inline void setBeOSTabPosition(SGlobalState& state, const eBeOSTabPosition posit
 }
 
 inline bool beOSButtonOnLeft(const SGlobalState& state, const size_t index) {
-    const auto& individualAlignment = index == 0 ? state.closeAlignment : index == 1 ? state.minimizeAlignment : index == 2 ? state.zoomAlignment : state.moveAlignment;
-    return individualAlignment == "left";
+    return index < state.buttons.size() && state.buttons[index].alignment == eBeOSButtonAlignment::LEFT;
 }

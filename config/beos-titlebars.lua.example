@@ -26,9 +26,10 @@ hl.plugin.hyprbars.configure({
   -- top-left, top-right, bottom-right, bottom-left.
   rounding = { 0, 0, 0, 0 },
 
-  -- One value applies to all sides. Four values are ordered: top, right,
-  -- bottom, left. These add outer spacing around the title tab.
-  padding = { 0, 0, 0, 0 },
+  -- CSS-style shorthand: one value applies to all sides; two values are
+  -- vertical/horizontal; three are top/horizontal/bottom; four are top,
+  -- right, bottom, left. These add outer spacing around the title tab.
+  margin = { 0, 0, 0, 0 },
 
   -- Buttons are rendered in this order. Each button supports enabled, icon,
   -- and alignment = "left" or "right".
