@@ -60,7 +60,6 @@ struct SGlobalState {
     eBeOSFramePosition        framePosition = eBeOSFramePosition::OUTSIDE;
     std::array<int, 4>        titleRounding = {0, 0, 0, 0};
     std::array<int, 4>        titlePadding = {0, 0, 0, 0};
-    std::string               buttonAlignment = "split";
     std::string               closeAlignment = "left";
     std::string               minimizeAlignment = "left";
     std::string               zoomAlignment = "left";
@@ -125,17 +124,5 @@ inline void setBeOSTabPosition(SGlobalState& state, const eBeOSTabPosition posit
 
 inline bool beOSButtonOnLeft(const SGlobalState& state, const size_t index) {
     const auto& individualAlignment = index == 0 ? state.closeAlignment : index == 1 ? state.minimizeAlignment : index == 2 ? state.zoomAlignment : state.moveAlignment;
-    if (individualAlignment == "left")
-        return true;
-    if (individualAlignment == "right")
-        return false;
-
-    if (state.buttonAlignment == "left")
-        return true;
-    if (state.buttonAlignment == "right")
-        return false;
-
-    // BeOS-style default: close, minimize and zoom precede the title;
-    // move remains at the trailing edge.
-    return index != 3;
+    return individualAlignment == "left";
 }

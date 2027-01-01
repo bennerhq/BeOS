@@ -222,154 +222,24 @@ static int configureLua(lua_State* L) {
     auto minimizeIcon  = g_pGlobalState->minimizeIcon;
     auto zoomIcon      = g_pGlobalState->zoomIcon;
     auto moveIcon      = g_pGlobalState->moveIcon;
-    auto buttonAlignment = g_pGlobalState->buttonAlignment;
     auto closeAlignment = g_pGlobalState->closeAlignment;
     auto minimizeAlignment = g_pGlobalState->minimizeAlignment;
     auto zoomAlignment = g_pGlobalState->zoomAlignment;
     auto moveAlignment = g_pGlobalState->moveAlignment;
 
-    const auto positionFromName = [](const std::string& name, eBeOSTabPosition& position) {
-        if (name == "top-left") position = eBeOSTabPosition::TOP_LEFT;
-        else if (name == "top-right") position = eBeOSTabPosition::TOP_RIGHT;
-        else if (name == "right-top") position = eBeOSTabPosition::RIGHT_TOP;
-        else if (name == "right-bottom") position = eBeOSTabPosition::RIGHT_BOTTOM;
-        else if (name == "bottom-right") position = eBeOSTabPosition::BOTTOM_RIGHT;
-        else if (name == "bottom-left") position = eBeOSTabPosition::BOTTOM_LEFT;
-        else if (name == "left-bottom") position = eBeOSTabPosition::LEFT_BOTTOM;
-        else if (name == "left-top") position = eBeOSTabPosition::LEFT_TOP;
-        else return false;
-        return true;
-    };
-
     lua_getfield(L, 1, "position");
     if (!lua_isnil(L, -1)) {
-        if (lua_isinteger(L, -1)) {
-            const auto position = lua_tointeger(L, -1);
-            if (position < 0 || position > 7) {
-                lua_pop(L, 1);
-                return Config::Lua::Bindings::Internal::configError(L, "configure: position must be an integer from 0 to 7");
-            }
-            tabPosition = static_cast<eBeOSTabPosition>(position);
+        if (!lua_isinteger(L, -1)) {
             lua_pop(L, 1);
-        } else if (lua_istable(L, -1)) {
-            const auto positionIndex = lua_absindex(L, -1);
-            std::string attach;
-            lua_getfield(L, positionIndex, "attach");
-            if (!lua_isnil(L, -1)) {
-                if (!lua_isstring(L, -1)) {
-                    lua_pop(L, 2);
-                    return Config::Lua::Bindings::Internal::configError(L, "configure: position.attach must be horizontal or vertical");
-                }
-                attach = lua_tostring(L, -1);
-                if (attach != "horizontal" && attach != "vertical") {
-                    lua_pop(L, 2);
-                    return Config::Lua::Bindings::Internal::configError(L, "configure: position.attach must be horizontal or vertical");
-                }
-            }
-            lua_pop(L, 1);
-            lua_getfield(L, positionIndex, "side");
-            if (!lua_isnil(L, -1)) {
-                if (!lua_isstring(L, -1)) {
-                    lua_pop(L, 2);
-                    return Config::Lua::Bindings::Internal::configError(L, "configure: position.side must be top, right, bottom or left");
-                }
-                const std::string side = lua_tostring(L, -1);
-                lua_pop(L, 1);
-
-                if ((!attach.empty() && attach == "horizontal" && side != "top" && side != "bottom") ||
-                    (!attach.empty() && attach == "vertical" && side != "left" && side != "right")) {
-                    lua_pop(L, 1);
-                    return Config::Lua::Bindings::Internal::configError(L, "configure: position.attach does not match position.side");
-                }
-
-                lua_getfield(L, positionIndex, "align");
-                if (!lua_isstring(L, -1)) {
-                    lua_pop(L, 2);
-                    return Config::Lua::Bindings::Internal::configError(L, "configure: position.align must be left/right or top/bottom");
-                }
-                const std::string align = lua_tostring(L, -1);
-                lua_pop(L, 2);
-
-                if (side == "top" && align == "left")
-                    tabPosition = eBeOSTabPosition::TOP_LEFT;
-                else if (side == "top" && align == "right")
-                    tabPosition = eBeOSTabPosition::TOP_RIGHT;
-                else if (side == "right" && align == "top")
-                    tabPosition = eBeOSTabPosition::RIGHT_TOP;
-                else if (side == "right" && align == "bottom")
-                    tabPosition = eBeOSTabPosition::RIGHT_BOTTOM;
-                else if (side == "bottom" && align == "right")
-                    tabPosition = eBeOSTabPosition::BOTTOM_RIGHT;
-                else if (side == "bottom" && align == "left")
-                    tabPosition = eBeOSTabPosition::BOTTOM_LEFT;
-                else if (side == "left" && align == "bottom")
-                    tabPosition = eBeOSTabPosition::LEFT_BOTTOM;
-                else if (side == "left" && align == "top")
-                    tabPosition = eBeOSTabPosition::LEFT_TOP;
-                else
-                    return Config::Lua::Bindings::Internal::configError(L, "configure: invalid side/align combination");
-            } else {
-                lua_pop(L, 1);
-                // Keep accepting the previous x/y form for existing configs.
-                lua_getfield(L, positionIndex, "x");
-                if (!lua_isstring(L, -1)) {
-                    lua_pop(L, 2);
-                    return Config::Lua::Bindings::Internal::configError(L, "configure: position.x must be left or right");
-                }
-                const std::string x = lua_tostring(L, -1);
-                lua_pop(L, 1);
-
-                if ((!attach.empty() && attach == "horizontal" && x != "top" && x != "bottom") ||
-                    (!attach.empty() && attach == "vertical" && x != "left" && x != "right")) {
-                    lua_pop(L, 1);
-                    return Config::Lua::Bindings::Internal::configError(L, "configure: position.attach does not match position.x");
-                }
-
-                lua_getfield(L, positionIndex, "y");
-                if (!lua_isstring(L, -1)) {
-                    lua_pop(L, 2);
-                    return Config::Lua::Bindings::Internal::configError(L, "configure: position.y must be top or bottom");
-                }
-                const std::string y = lua_tostring(L, -1);
-                lua_pop(L, 2);
-
-                if (x == "top" && y == "left")
-                    tabPosition = eBeOSTabPosition::TOP_LEFT;
-                else if (x == "top" && y == "right")
-                    tabPosition = eBeOSTabPosition::TOP_RIGHT;
-                else if (x == "right" && y == "top")
-                    tabPosition = eBeOSTabPosition::RIGHT_TOP;
-                else if (x == "right" && y == "bottom")
-                    tabPosition = eBeOSTabPosition::RIGHT_BOTTOM;
-                else if (x == "bottom" && y == "right")
-                    tabPosition = eBeOSTabPosition::BOTTOM_RIGHT;
-                else if (x == "bottom" && y == "left")
-                    tabPosition = eBeOSTabPosition::BOTTOM_LEFT;
-                else if (x == "left" && y == "bottom")
-                    tabPosition = eBeOSTabPosition::LEFT_BOTTOM;
-                else if (x == "left" && y == "top")
-                    tabPosition = eBeOSTabPosition::LEFT_TOP;
-                else
-                    return Config::Lua::Bindings::Internal::configError(L, "configure: x/y must describe an edge and its alignment");
-            }
-        } else if (lua_isstring(L, -1)) {
-            const std::string position = lua_tostring(L, -1);
-            if (!positionFromName(position, tabPosition)) {
-                // Keep accepting the old single-axis form for existing configs.
-                if (position == "top") tabPosition = eBeOSTabPosition::TOP_LEFT;
-                else if (position == "right") tabPosition = eBeOSTabPosition::RIGHT_TOP;
-                else if (position == "bottom") tabPosition = eBeOSTabPosition::BOTTOM_RIGHT;
-                else if (position == "left") tabPosition = eBeOSTabPosition::LEFT_TOP;
-                else {
-                    lua_pop(L, 1);
-                    return Config::Lua::Bindings::Internal::configError(L, "configure: invalid position; use top-left, top-right, right-top, right-bottom, bottom-right, bottom-left, left-bottom or left-top");
-                }
-            }
-            lua_pop(L, 1);
-        } else {
-                lua_pop(L, 1);
-                return Config::Lua::Bindings::Internal::configError(L, "configure: position must be a named position or side/align table");
+            return Config::Lua::Bindings::Internal::configError(L, "configure: position must be an integer from 0 to 7");
         }
+        const auto position = lua_tointeger(L, -1);
+        if (position < 0 || position > 7) {
+            lua_pop(L, 1);
+            return Config::Lua::Bindings::Internal::configError(L, "configure: position must be an integer from 0 to 7");
+        }
+        tabPosition = static_cast<eBeOSTabPosition>(position);
+        lua_pop(L, 1);
     } else {
         lua_pop(L, 1);
     }
@@ -439,19 +309,20 @@ static int configureLua(lua_State* L) {
                 return Config::Lua::Bindings::Internal::configError(L, "configure: padding must be non-negative");
             }
             titlePadding.fill(padding);
-        } else if (!lua_istable(L, -1) || lua_rawlen(L, -1) != 4) {
+        } else if (lua_istable(L, -1) && lua_rawlen(L, -1) == 4) {
+            const auto paddingIndex = lua_absindex(L, -1);
+            for (int i = 0; i < 4; ++i) {
+                lua_rawgeti(L, paddingIndex, i + 1);
+                if (!lua_isinteger(L, -1) || lua_tointeger(L, -1) < 0) {
+                    lua_pop(L, 2);
+                    return Config::Lua::Bindings::Internal::configError(L, "configure: padding values must be non-negative integers");
+                }
+                titlePadding[i] = lua_tointeger(L, -1);
+                lua_pop(L, 1);
+            }
+        } else {
             lua_pop(L, 1);
             return Config::Lua::Bindings::Internal::configError(L, "configure: padding must be an integer or a table of four integers");
-        }
-        const auto paddingIndex = lua_absindex(L, -1);
-        for (int i = 0; i < 4; ++i) {
-            lua_rawgeti(L, paddingIndex, i + 1);
-            if (!lua_isinteger(L, -1) || lua_tointeger(L, -1) < 0) {
-                lua_pop(L, 2);
-                return Config::Lua::Bindings::Internal::configError(L, "configure: padding values must be non-negative integers");
-            }
-            titlePadding[i] = lua_tointeger(L, -1);
-            lua_pop(L, 1);
         }
     }
     lua_pop(L, 1);
@@ -463,27 +334,6 @@ static int configureLua(lua_State* L) {
             return Config::Lua::Bindings::Internal::configError(L, "configure: buttons must be a table");
         }
         const auto buttonsIndex = lua_absindex(L, -1);
-        lua_getfield(L, buttonsIndex, "alignment");
-        if (!lua_isnil(L, -1)) {
-            if (!lua_isstring(L, -1)) {
-                lua_pop(L, 2);
-                return Config::Lua::Bindings::Internal::configError(L, "configure: buttons.alignment must be left, right or split");
-            }
-            buttonAlignment = lua_tostring(L, -1);
-            if (buttonAlignment != "left" && buttonAlignment != "right" && buttonAlignment != "split") {
-                lua_pop(L, 2);
-                return Config::Lua::Bindings::Internal::configError(L, "configure: buttons.alignment must be left, right or split");
-            }
-            if (buttonAlignment == "left")
-                closeAlignment = minimizeAlignment = zoomAlignment = moveAlignment = "left";
-            else if (buttonAlignment == "right")
-                closeAlignment = minimizeAlignment = zoomAlignment = moveAlignment = "right";
-            else {
-                closeAlignment = minimizeAlignment = zoomAlignment = "left";
-                moveAlignment = "right";
-            }
-        }
-        lua_pop(L, 1);
         if (!readLuaButtonConfig(L, buttonsIndex, "close", showClose, closeIcon, closeAlignment) ||
             !readLuaButtonConfig(L, buttonsIndex, "minimize", showMinimize, minimizeIcon, minimizeAlignment) ||
             !readLuaButtonConfig(L, buttonsIndex, "zoom", showZoom, zoomIcon, zoomAlignment) ||
@@ -504,7 +354,6 @@ static int configureLua(lua_State* L) {
     g_pGlobalState->framePosition = framePosition;
     g_pGlobalState->titleRounding = titleRounding;
     g_pGlobalState->titlePadding = titlePadding;
-    g_pGlobalState->buttonAlignment   = std::move(buttonAlignment);
     g_pGlobalState->closeAlignment = std::move(closeAlignment);
     g_pGlobalState->minimizeAlignment = std::move(minimizeAlignment);
     g_pGlobalState->zoomAlignment = std::move(zoomAlignment);
@@ -569,8 +418,9 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         "plugin:hyprbars:buttons_on_hover", "Whether the buttons are only drawn while the cursor is over the bar", false);
     g_pGlobalState->config.onDoubleClick       = makeShared<Config::Values::CStringValue>("plugin:hyprbars:on_double_click", "Action to execute on double click of the bar", "");
 
-    // Omarchy's titlebar setup supplies these compatibility options. They are
-    // intentionally accepted but unused by the BeOS tab renderer.
+    // Omarchy's current workspace-mode configuration still sets these stock
+    // Hyprbars options. They are accepted for config compatibility and are
+    // intentionally unused by the BeOS renderer.
     static auto workspaceTag = makeShared<Config::Values::CStringValue>("plugin:hyprbars:workspace_tag", "Compatibility option", "");
     static auto buttonRounding = makeShared<Config::Values::CIntValue>("plugin:hyprbars:button_rounding", "Compatibility option", 0);
 
