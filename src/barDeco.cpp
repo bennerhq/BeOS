@@ -233,6 +233,9 @@ bool CHyprBar::inputIsValid() {
     if (!PMONITOR)
         return false;
 
+    if (!g_pGlobalState->alwaysVisible && m_pWindow.lock() != Desktop::focusState()->window())
+        return false;
+
     Desktop::CViewHitTester hitTester{*Desktop::viewState()};
 
     const auto              WINDOWATCURSOR = hitTester.windowAt(MOUSE, Desktop::View::RESERVED_EXTENTS | Desktop::View::INPUT_EXTENTS | Desktop::View::ALLOW_FLOATING);
@@ -563,6 +566,9 @@ void CHyprBar::draw(Render::CRenderContext& ctx, PHLMONITOR monitor, const float
         return;
 
     const auto PWINDOW = m_pWindow.lock();
+
+    if (!g_pGlobalState->alwaysVisible && PWINDOW != Desktop::focusState()->window())
+        return;
 
     if (!PWINDOW->m_ruleApplicator->decorate().valueOrDefault())
         return;

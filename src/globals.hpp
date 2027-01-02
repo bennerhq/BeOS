@@ -79,6 +79,7 @@ struct SGlobalState {
     eBeOSTabPosition          tabPosition = eBeOSTabPosition::TOP_LEFT;
     bool                      tabAtEnd = false;
     bool                      showTitle      = true;
+    bool                      alwaysVisible  = true;
     eBeOSFramePosition        framePosition = eBeOSFramePosition::OUTSIDE;
     std::array<int, 4>        titleRounding = {0, 0, 0, 0};
     std::array<int, 4>        titleMargin = {0, 0, 0, 0};

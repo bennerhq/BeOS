@@ -229,6 +229,7 @@ static int configureLua(lua_State* L) {
 
     auto tabPosition   = g_pGlobalState->tabPosition;
     auto showTitle     = g_pGlobalState->showTitle;
+    auto alwaysVisible = g_pGlobalState->alwaysVisible;
     auto framePosition = g_pGlobalState->framePosition;
     auto titleRounding = g_pGlobalState->titleRounding;
     auto titleMargin = g_pGlobalState->titleMargin;
@@ -258,6 +259,16 @@ static int configureLua(lua_State* L) {
             return Config::Lua::Bindings::Internal::configError(L, "configure: show_text must be boolean");
         }
         showTitle = lua_toboolean(L, -1);
+    }
+    lua_pop(L, 1);
+
+    lua_getfield(L, 1, "always_visible");
+    if (!lua_isnil(L, -1)) {
+        if (!lua_isboolean(L, -1)) {
+            lua_pop(L, 1);
+            return Config::Lua::Bindings::Internal::configError(L, "configure: always_visible must be boolean");
+        }
+        alwaysVisible = lua_toboolean(L, -1);
     }
     lua_pop(L, 1);
 
@@ -304,6 +315,7 @@ static int configureLua(lua_State* L) {
     setBeOSTabPosition(*g_pGlobalState, tabPosition);
     g_pGlobalState->buttons = std::move(buttons);
     g_pGlobalState->showTitle       = showTitle;
+    g_pGlobalState->alwaysVisible   = alwaysVisible;
     g_pGlobalState->framePosition = framePosition;
     g_pGlobalState->titleRounding = titleRounding;
     g_pGlobalState->titleMargin = titleMargin;

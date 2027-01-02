@@ -31,6 +31,9 @@ hl.plugin.hyprbars.configure({
   -- 7 = left-top
   position = 0,
 
+  -- true = visible on every window; false = visible only on the focused window
+  always_visible = true,
+
   -- Where the title tab is placed relative to the window border.
   -- "outside" reserves space outside the frame; "inside" overlays the
   -- window frame and does not reserve title-bar space.

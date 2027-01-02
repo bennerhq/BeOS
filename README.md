@@ -68,6 +68,8 @@ The plugin must be rebuilt after a Hyprland ABI update. Do not copy the compiled
 
 Use a numeric `position` from `0` to `7`, moving clockwise around the frame. `0` is top-left, `1` top-right, `2` right-top, `3` right-bottom, `4` bottom-right, `5` bottom-left, `6` left-bottom, and `7` left-top. The default is `position = 0`.
 
+Set `always_visible = false` to show the title tab only on the focused window. The default is `true`.
+
 ## Research
 
 The implementation follows the BeOS title-tab model documented in the [BeOS User Interface Guidelines](https://aresluna.org/ui-style-guides/BeOS/BeOS%20User%20Interface%20Guidelines%20%281999%29/Windows/WindowsCreation.html) and the [BeOS User's Guide](https://beos.jp.ax/beos_files/Docs/BeOSUserGuide.pdf#page=44).
